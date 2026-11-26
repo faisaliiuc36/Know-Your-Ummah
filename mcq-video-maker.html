@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCQ Video Maker</title>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Bricolage+Grotesque:wght@600;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#12102b;--panel:#1c1a40;--line:#322f66;--chalk:#f4f1ff;--mute:#9d99c9;--sun:#ffc933;--mint:#3ddc97;--bad:#ff6b6b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ink);color:var(--chalk);font:14px/1.5 'Plus Jakarta Sans',sans-serif}
+h1,h2{font-family:'Bricolage Grotesque',sans-serif;margin:0}
+header{display:flex;align-items:center;gap:12px;padding:14px 24px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--ink);z-index:5}
+header h1{font-size:20px;font-weight:800}header p{margin:0;color:var(--mute);font-size:12px}
+.mark{width:38px;height:38px;border-radius:10px;background:var(--sun);color:#1b1500;display:grid;place-items:center;font:800 20px 'Bricolage Grotesque'}
+main{max-width:1240px;margin:auto;padding:20px;display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:20px;align-items:start}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+.card h2{font-size:16px;margin-bottom:6px;color:var(--sun)}
+label{display:block;font-size:12px;color:var(--mute);margin:10px 0 3px}
+input,select,textarea,button{font:inherit;color:inherit}
+input[type=text],input[type=password],input[type=number],select,textarea{width:100%;background:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+textarea{resize:vertical;min-height:100px;font-size:12px}
+:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+button{cursor:pointer;background:#2b2866;border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-weight:600}
+button:hover{background:#38348a}button:disabled{opacity:.5;cursor:default}
+button.pri{background:var(--sun);color:#1b1500;border-color:var(--sun)}button.pri:hover{background:#ffd75e}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.chk{display:flex;gap:8px;align-items:center;margin:10px 0 0;color:var(--chalk);font-size:13px}.chk input{width:auto}
+.hint{font-size:12px;color:var(--mute);margin:4px 0 0}
+#stage{width:100%;margin:0 auto;border-radius:14px;overflow:hidden;border:1px solid var(--line);cursor:pointer;background:#000}
+#cv{display:block;width:100%;height:100%}
+.bar{max-width:640px;margin:12px auto 0;display:flex;gap:8px;flex-wrap:wrap}.bar .pri{flex:1}
+.st{max-width:640px;margin:12px auto 0;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-size:12px;color:var(--mute)}
+.st.ok{border-color:var(--mint);color:var(--mint)}.st.err{border-color:var(--bad);color:#ffb0b0}
+.fm{text-align:left;font-weight:500}.fm small{display:block;color:var(--mute);font-weight:400}
+.fm.on,.qi.on{border-color:var(--sun);background:#2f2b70}
+#ql{max-height:240px;overflow:auto;display:grid;gap:6px;margin-top:8px}
+.qi{text-align:left;font-weight:500;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+input[type=file]{font-size:12px;max-width:100%}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px;margin-bottom:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;position:sticky;top:70px;z-index:4}
+.tabs button{border:0;background:transparent;color:var(--mute);padding:8px 4px;font-size:13px}
+.tabs button:hover{background:#2b2866;color:var(--chalk)}
+.tabs button.on{background:var(--sun);color:#1b1500}
+.pane[hidden]{display:none}
+</style>
+</head>
+<body>
+<header><div class="mark">?</div><div><h1>MCQ Video Maker</h1><p>Quiz videos with voice, countdown and a score screen</p></div></header>
+<main>
+<section>
+  <div id="stage"><canvas id="cv" width="1080" height="1080"></canvas></div>
+  <div class="bar">
+    <button id="play" class="pri">Play all with sound</button>
+    <button id="mute" title="Mute speakers (the recording is not affected)">Sound on</button>
+    <button id="rec" class="pri">Record &amp; download</button>
+  </div>
+  <div id="st" class="st">Sample questions are loaded. Load your own in step 1, or press Play.</div>
+</section>
+<section>
+  <div class="tabs" role="tablist">
+    <button role="tab" data-t="q" class="on" aria-selected="true">Questions</button>
+    <button role="tab" data-t="v" aria-selected="false">Video</button>
+    <button role="tab" data-t="a" aria-selected="false">Voice</button>
+    <button role="tab" data-t="b" aria-selected="false">Brand</button>
+  </div>
+  <div class="card pane" id="pane-q">
+    <h2>Questions</h2>
+    <p class="hint">Fill in the form, copy the prompt into Gemini, then load the JSON it returns.</p>
+    <label for="p-topic">Topic</label><input type="text" id="p-topic" placeholder="e.g. Seerah of the Prophet, world capitals">
+    <div class="g2">
+      <div><label for="p-n">Questions</label><input type="number" id="p-n" value="10" min="1" max="50"></div>
+      <div><label for="p-diff">Difficulty</label><select id="p-diff"><option>easy</option><option selected>medium</option><option>hard</option></select></div>
+    </div>
+    <label for="p-lang">Language</label><input type="text" id="p-lang" value="English">
+    <label for="p-out">Prompt for Gemini</label><textarea id="p-out" readonly></textarea>
+    <div class="row" style="margin-top:8px"><button id="copy" class="pri">Copy prompt</button></div>
+    <label for="j-file">Upload the JSON file</label><input type="file" id="j-file" accept=".json,.txt,application/json">
+    <label for="j-in">Or paste the JSON here</label><textarea id="j-in" placeholder='{"title":"...","questions":[{"question":"...","options":["...","...","...","..."],"answer":"B"}]}'></textarea>
+    <div class="row" style="margin-top:8px"><button id="load">Load questions</button><span id="qn" class="hint"></span></div>
+    <div id="ql"></div>
+    <p class="hint">Click a question to preview just that segment. "answer" is a letter (A to E).</p>
+  </div>
+
+  <div class="card pane" id="pane-v" hidden>
+    <h2>Video</h2>
+    <div id="fl" class="g2"></div>
+    <div class="g2">
+      <div><label for="f-type">File type</label><select id="f-type"><option value="auto">Automatic (MP4 if possible)</option><option value="mp4">MP4</option><option value="webm">WebM</option></select></div>
+      <div><label for="s-exp">Export</label><select id="s-exp"><option value="one">One video, all questions</option><option value="sep">One file per question</option></select></div>
+    </div>
+    <p id="fh" class="hint"></p>
+    <div class="g2">
+      <div><label for="s-cd">Countdown (seconds)</label><input type="number" id="s-cd" value="5" min="2" max="15"></div>
+      <div><label for="s-ans">Answer phrase</label><input type="text" id="s-ans" value="The answer is"></div>
+    </div>
+    <label for="s-end">Final screen text</label><input type="text" id="s-end" value="Write your score in the comments">
+  </div>
+
+  <div class="card pane" id="pane-a" hidden>
+    <h2>Voice and sound</h2>
+    <label class="chk"><input type="checkbox" id="v-on" checked> Voice reads each question, then the answer</label>
+    <label class="chk"><input type="checkbox" id="s-sfx" checked> Countdown ticks and answer chime</label>
+    <label for="g-key">Gemini API key (voice only)</label><input type="password" id="g-key" autocomplete="off" placeholder="From aistudio.google.com">
+    <div class="g2">
+      <div><label for="g-voice">Voice</label><select id="g-voice"><option>Kore</option><option>Charon</option><option>Puck</option><option>Fenrir</option><option>Aoede</option><option>Orus</option><option>Zephyr</option><option>Leda</option><option>Sulafat</option><option>Gacrux</option><option>Algieba</option><option>Alnilam</option></select></div>
+      <div><label for="g-model">TTS model</label><input type="text" id="g-model" value="gemini-3.8-flash-tts"></div>
+    </div>
+    <div class="row" style="margin-top:10px"><button id="prep">Generate all voice now</button></div>
+    <p class="hint">Voice and sound go straight into the recording. The key stays in this browser and is sent only to Google.</p>
+  </div>
+
+  <div class="card pane" id="pane-b" hidden>
+    <h2>Page name and logo</h2>
+    <label class="chk"><input type="checkbox" id="b-show" checked> Show on video</label>
+    <label for="b-name">Page name</label><input type="text" id="b-name" placeholder="Your page name">
+    <label for="b-logo">Logo (a transparent png looks best)</label>
+    <div class="row"><input type="file" id="b-logo" accept="image/*"><button id="b-clear" type="button">Remove</button></div>
+    <div class="g2">
+      <div><label for="b-pos">Position</label><select id="b-pos"><option value="top">Top</option><option value="bottom">Bottom</option></select></div>
+      <div><label for="b-shape">Logo shape</label><select id="b-shape"><option value="circle">Circle</option><option value="rounded">Rounded square</option><option value="original">Original shape</option></select></div>
+    </div>
+    <label for="b-size">Size</label><input type="range" id="b-size" min="0.6" max="1.6" step="0.1" value="1" style="width:100%">
+    <p class="hint">Saved in this browser. On TikTok, Reels and Shorts, Top is safer.</p>
+  </div>
+</section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const cv=$('cv'),cx=cv.getContext('2d'),LET='ABCDE';
+const FD='"Bricolage Grotesque","Plus Jakarta Sans","Amiri",sans-serif',FB='"Plus Jakarta Sans","Amiri",sans-serif';
+let Q=[],segs=[],sel=0,playing=false,isRec=false,muted=false,token=0;
+const SAMPLE={questions:[
+{question:'Which planet is known as the Red Planet?',options:['Venus','Mars','Jupiter','Mercury'],answer:'B'},
+{question:'How many continents are there on Earth?',options:['5','6','7','8'],answer:'C'},
+{question:'What is the chemical symbol for water?',options:['H2O','CO2','O2','NaCl'],answer:'A'}]};
+
+function status(m,k){const e=$('st');e.textContent=m;e.className='st '+(k||'');}
+const store=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},fetchS=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+
+/* ---------- Gemini prompt ---------- */
+function buildPrompt(){
+  const n=$('p-n').value||10,t=$('p-topic').value.trim()||'general knowledge';
+  $('p-out').value=`Create ${n} multiple-choice quiz questions about: ${t}.
+Difficulty: ${$('p-diff').value}.
+Language: ${$('p-lang').value||'English'}.
+
+Rules:
+- Exactly 4 options per question, with exactly one correct answer.
+- Keep every question under 20 words and every option under 8 words so it fits on a video screen.
+- Spread the correct answers across A, B, C and D.
+- Use only facts you are certain about. No trick questions.
+- Do not start options with "A.", "B." and so on.
+
+Reply with JSON only, with no markdown and no commentary, in exactly this shape:
+{"title":"short quiz title","questions":[{"question":"...","options":["...","...","...","..."],"answer":"B"}]}`;
+}
+['p-topic','p-n','p-diff','p-lang'].forEach(id=>$(id).oninput=buildPrompt);
+$('copy').onclick=async()=>{const o=$('p-out');try{await navigator.clipboard.writeText(o.value)}catch(e){o.select();document.execCommand('copy')}
+  $('copy').textContent='Copied';setTimeout(()=>$('copy').textContent='Copy prompt',1500)};
+
+/* ---------- JSON loading ---------- */
+function parseQuiz(txt){
+  const raw=txt.trim().replace(/^```(?:json)?\s*|\s*```$/g,'');let j;
+  try{j=JSON.parse(raw)}catch(e){throw new Error('That is not valid JSON. Paste only the JSON that Gemini returned.')}
+  const arr=Array.isArray(j)?j:j.questions;
+  if(!Array.isArray(arr)||!arr.length)throw new Error('No "questions" list found in the JSON.');
+  return{title:j.title||'',questions:arr.map((o,i)=>{
+    const q=String(o.question||o.q||'').trim(),op=(o.options||o.choices||[]).map(x=>String(x).replace(/^\s*[A-Ea-e][.):]\s+/,'').trim());
+    if(!q)throw new Error(`Question ${i+1} has no text.`);
+    if(op.length<2||op.length>5)throw new Error(`Question ${i+1} needs 2 to 5 options.`);
+    const a=o.answer??o.correct??o.correctAnswer;let k=-1;
+    if(typeof a==='number')k=a>=1?a-1:a;
+    else{const s=String(a).trim();k=LET.indexOf(s.toUpperCase());if(s.length!==1||k<0)k=op.findIndex(x=>x.toLowerCase()===s.toLowerCase());}
+    if(!(k>=0&&k<op.length))throw new Error(`Question ${i+1}: the answer matches none of the options.`);
+    return{question:q,options:op,answer:k};})};
+}
+function setQuiz(list){Q=list;sel=0;renderList();buildSegs();redraw();}
+function load(){try{const r=parseQuiz($('j-in').value);setQuiz(r.questions);status(`Loaded ${Q.length} questions${r.title?' – '+r.title:''}. Press Play.`,'ok')}catch(e){status(e.message,'err')}}
+$('load').onclick=load;
+$('j-file').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('j-in').value=r.result;load()};r.readAsText(f)};
+function renderList(){
+  $('qn').textContent=Q.length+' questions';$('ql').innerHTML='';
+  Q.forEach((q,i)=>{const b=document.createElement('button');b.className='qi';b.textContent=`${i+1}. ${q.question}  →  ${LET[q.answer]}`;
+    b.onclick=()=>{sel=i;play([i])};$('ql').appendChild(b);});
+}
+
+/* ---------- Audio engine: everything also goes to recDest, so the recording always has sound ---------- */
+let ac=null,recDest,spk,rg,srcs=[];
+function ensure(){
+  if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();recDest=ac.createMediaStreamDestination();spk=ac.createGain();rg=ac.createGain();
+    spk.connect(ac.destination);rg.connect(recDest);spk.gain.value=muted?0:1;}
+  if(ac.state==='suspended')ac.resume();
+}
+const out=n=>{n.connect(spk);n.connect(rg)};
+function playBuf(b,at){const s=ac.createBufferSource();s.buffer=b;out(s);s.start(ac.currentTime+at);srcs.push(s);}
+function beep(f,at,d,v){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+at;o.frequency.value=f;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);
+  o.connect(g);out(g);o.start(t);o.stop(t+d+.05);srcs.push(o);}
+function stopAudio(){srcs.forEach(s=>{try{s.stop()}catch(e){}});srcs=[];}
+$('mute').onclick=()=>{muted=!muted;if(spk)spk.gain.value=muted?0:1;$('mute').textContent=muted?'Sound off':'Sound on'};
+
+/* ---------- Gemini voice ---------- */
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),cache=new Map();
+async function toBuf(bytes,mime){
+  const wav=bytes.length>12&&String.fromCharCode(...bytes.slice(0,4))==='RIFF';
+  if(wav||/wav|mpeg|mp3|ogg|mp4|aac/i.test(mime||''))return ac.decodeAudioData(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength));
+  const m=/rate=(\d+)/i.exec(mime||''),n=bytes.length>>1,b=ac.createBuffer(1,n,m?+m[1]:24000),ch=b.getChannelData(0),dv=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  for(let i=0;i<n;i++)ch[i]=dv.getInt16(i*2,true)/32768;return b;
+}
+const ck=t=>[$('g-model').value.trim(),$('g-voice').value,t].join('|');
+async function tts(text){
+  const key=$('g-key').value.trim(),model=$('g-model').value.trim(),voice=$('g-voice').value;
+  if(!key)throw new Error('Paste your Gemini API key in the Voice and sound card, or turn voice off.');
+  if(cache.has(ck(text)))return cache.get(ck(text));
+  const url=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;let err='Unknown error';
+  for(const vc of[{prebuiltVoiceConfig:{voiceName:voice}},{voice}]){
+    for(let n=0;n<3;n++){
+      const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
+        body:JSON.stringify({contents:[{role:'user',parts:[{text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:vc}}})});
+      const d=await r.json().catch(()=>({}));
+      if(r.status===429&&n<2){status('Gemini rate limit reached. Waiting 20 seconds, then continuing…');await sleep(20000);continue;}
+      if(!r.ok){err=(d.error&&d.error.message)||'HTTP '+r.status;if(r.status===400)break;throw new Error(err);}
+      const p=(((d.candidates||[])[0]||{}).content||{}).parts||[],inl=p.map(x=>x.inlineData||x.inline_data).find(Boolean);
+      if(!inl||!inl.data)throw new Error('Gemini returned no audio. Check the TTS model name.');
+      const b=await toBuf(b64(inl.data),inl.mimeType||inl.mime_type);cache.set(ck(text),b);return b;
+    }
+  }
+  throw new Error(err);
+}
+const qText=i=>Q[i].question+'. '+Q[i].options.map((o,k)=>LET[k]+'. '+o).join('. ')+'.';
+const aText=i=>`${$('s-ans').value.trim()||'The answer is'} ${LET[Q[i].answer]}. ${Q[i].options[Q[i].answer]}.`;
+const endText=()=>$('s-end').value.trim()||'Write your score in the comments';
+
+/* ---------- Timeline: one segment per question (options, countdown, answer) + final screen ---------- */
+function buildSegs(){
+  const vo=$('v-on').checked,cd=Math.min(15,Math.max(2,+$('s-cd').value||5));
+  segs=Q.map((q,i)=>{
+    const aq=vo&&cache.get(ck(qText(i))),aa=vo&&cache.get(ck(aText(i)));
+    const read=aq?aq.duration+1.1:Math.min(9,Math.max(3.5,(q.question.length+q.options.join('').length)/16+1.5));
+    const ans=aa?aa.duration+1.7:3.2;
+    return{type:'q',i,aq,aa,read,cd,ans,dur:read+cd+ans};
+  });
+  const ae=vo&&cache.get(ck(endText()));
+  segs.push({type:'end',ae,dur:ae?ae.duration+2.6:4.5});
+}
+const ALL=()=>[...Q.keys(),Q.length];
+async function prep(idxs){
+  if(!$('v-on').checked){buildSegs();return;}
+  ensure();const need=[];
+  idxs.forEach(i=>i<Q.length?need.push(qText(i),aText(i)):need.push(endText()));
+  for(let n=0;n<need.length;n++)if(!cache.has(ck(need[n]))){status(`Generating voice ${n+1} of ${need.length}…`);await tts(need[n]);}
+  buildSegs();
+}
+$('prep').onclick=async()=>{try{await prep(ALL());status('All voice clips are ready.','ok')}catch(e){status(e.message,'err')}};
+['s-cd','s-ans','s-end','v-on','g-voice','g-model'].forEach(id=>{$(id).onchange=$(id).oninput=()=>{buildSegs();redraw()}});
+$('g-key').onchange=()=>store('noor_gemini_key',$('g-key').value.trim());
+$('g-model').addEventListener('change',()=>store('noor_gemini_model',$('g-model').value.trim()));
+
+function sched(s,off){
+  const sx=$('s-sfx').checked;
+  if(s.type==='q'){
+    if(s.aq)playBuf(s.aq,off+.5);
+    if(sx){for(let k=0;k<s.cd;k++)beep(k===s.cd-1?1320:880,off+s.read+k,.12,.25);
+      const a=off+s.read+s.cd;beep(659,a,.35,.3);beep(988,a+.12,.5,.3);}
+    if(s.aa)playBuf(s.aa,off+s.read+s.cd+.7);
+  }else{if(sx){beep(784,off+.1,.3,.25);beep(1175,off+.3,.6,.25);}if(s.ae)playBuf(s.ae,off+.8);}
+}
+function run(list){
+  return new Promise(res=>{
+    const my=++token;stopAudio();ensure();playing=true;ui();let off=0;
+    list.forEach(s=>{s.off=off;sched(s,off+.05);off+=s.dur;});
+    const t0=performance.now();
+    (function loop(){
+      if(my!==token)return res(false);
+      const e=(performance.now()-t0)/1000;
+      if(e>=off){const l=list[list.length-1];draw(l,l.dur);playing=false;ui();return res(true);}
+      const s=list.find(x=>e<x.off+x.dur);draw(s,e-s.off);requestAnimationFrame(loop);
+    })();
+  });
+}
+function stop(){token++;stopAudio();playing=false;ui();redraw();}
+async function play(idxs){
+  if(isRec)return false;
+  try{ensure();await prep(idxs);}catch(e){status(e.message,'err');return false;}
+  status('Playing…');return run(idxs.map(i=>segs[i]));
+}
+function ui(){$('play').textContent=playing?'Pause':'Play all with sound';$('play').disabled=isRec;$('rec').disabled=isRec||playing;$('rec').textContent=isRec?'Recording…':'Record & download';}
+$('play').onclick=$('stage').onclick=()=>{if(isRec)return;playing?stop():play(ALL())};
+function redraw(){if(playing||!segs.length)return;const s=segs[Math.min(sel,segs.length-1)];draw(s,s.type==='q'?Math.min(s.read-.1,3):1.2);}
+
+/* ---------- Drawing ---------- */
+const rtl=t=>/[\u0590-\u08FF]/.test(t)?'rtl':'ltr';
+function wrapT(t,mw){const ws=t.split(/\s+/);let L=[],l='';for(const x of ws){const u=l?l+' '+x:x;if(cx.measureText(u).width>mw&&l){L.push(l);l=x}else l=u}L.push(l);return L;}
+function fit(t,mw,px,min,max,wt,fam){for(;;){cx.font=`${wt} ${px}px ${fam}`;const L=wrapT(t,mw);if(L.length<=max||px<=min)return{L,px};px*=.92;}}
+function lines(L,x,y,lh){const y0=y-(L.length-1)*lh/2;L.forEach((l,i)=>cx.fillText(l,x,y0+i*lh));}
+
+function draw(s,t){
+  const w=cv.width,h=cv.height,b=Math.min(w,h)/1080,sc=b*(h>w*1.3?1.3:h>w?1.12:1);
+  const g=cx.createLinearGradient(0,0,0,h);g.addColorStop(0,'#1d1a52');g.addColorStop(1,'#0d0b22');cx.fillStyle=g;cx.fillRect(0,0,w,h);
+  cx.save();cx.fillStyle='#ffc933';
+  for(let i=0;i<28;i++){cx.globalAlpha=.1+.1*Math.sin(t*1.5+i);cx.beginPath();cx.arc((Math.sin(i*91+t*.2)*.5+.5)*w,(Math.cos(i*37+t*.15)*.5+.5)*h,3*b,0,7);cx.fill();}
+  cx.restore();
+  cx.textAlign='center';cx.textBaseline='middle';
+  s.type==='q'?drawQ(s,t,w,h,sc,b):drawEnd(t,w,h,sc,b);
+  drawBrand(w,h,b,playing?Math.min(1,t/.6):1);
+}
+function drawQ(s,t,w,h,sc,b){
+  const q=Q[s.i],L=FM.lay,n=q.options.length,ans=t>=s.read+s.cd,rv=ans?Math.min(1,(t-s.read-s.cd)/.4):0,fa=Math.min(1,t/.5);
+  cx.save();cx.globalAlpha=fa;cx.direction=rtl(q.question);cx.fillStyle='#f4f1ff';
+  const f=fit(q.question,w*.84,52*sc,30*sc,4,800,FD),lh=f.px*1.22;lines(f.L,w/2,h*L.q,lh);cx.restore();
+  cx.save();cx.globalAlpha=fa;cx.fillStyle='#ffc933';cx.font=`600 ${24*sc}px ${FB}`;
+  cx.fillText(`Question ${s.i+1} of ${Q.length}`,w/2,h*L.q-f.L.length*lh/2-30*sc);cx.restore();
+  const st=h*L.st*Math.min(1,4/n),bh=st*.8,bw=w*L.ow,x=(w-bw)/2;
+  q.options.forEach((o,k)=>{
+    const a=Math.min(1,Math.max(0,(t-.6-k*.3)/.3)),y=h*L.o+k*st,ok=k===q.answer,hit=ans&&ok;
+    cx.save();cx.globalAlpha=a*(ans&&!ok?1-.7*rv:1);
+    cx.beginPath();cx.roundRect(x,y-bh/2,bw,bh,bh*.28);
+    cx.fillStyle=hit?`rgba(61,220,151,${.2+.6*rv})`:'rgba(255,255,255,.08)';cx.fill();
+    cx.lineWidth=3*b;cx.strokeStyle=hit?'#3ddc97':'rgba(255,255,255,.22)';cx.stroke();
+    const r=bh*.3;cx.beginPath();cx.arc(x+bh*.5,y,r,0,7);cx.fillStyle=hit?'#0d3b2a':'#ffc933';cx.fill();
+    cx.fillStyle=hit?'#3ddc97':'#1b1500';cx.font=`800 ${r*1.1}px ${FD}`;cx.fillText(LET[k],x+bh*.5,y+1);
+    cx.direction=rtl(o);cx.fillStyle='#f4f1ff';
+    const tw=bw-bh*1.3,tf=fit(o,tw,34*sc,20*sc,2,600,FB);lines(tf.L,x+bh+tw/2,y,tf.px*1.2);cx.restore();
+  });
+  const tx=w*L.tx,ty=h*L.ty,R=48*sc;
+  if(!ans&&t>=s.read){
+    const e=t-s.read,rem=Math.ceil(s.cd-e),fr=1-e/s.cd;
+    cx.save();cx.lineWidth=10*sc;cx.lineCap='round';cx.strokeStyle='rgba(255,255,255,.15)';cx.beginPath();cx.arc(tx,ty,R,0,7);cx.stroke();
+    cx.strokeStyle=rem<=2?'#ff6b6b':'#ffc933';cx.beginPath();cx.arc(tx,ty,R,-Math.PI/2,-Math.PI/2+fr*Math.PI*2);cx.stroke();
+    cx.fillStyle='#f4f1ff';cx.font=`800 ${52*sc}px ${FD}`;cx.fillText(rem,tx,ty+2);cx.restore();
+  }else if(ans){cx.save();cx.globalAlpha=rv;cx.fillStyle='#3ddc97';cx.font=`800 ${44*sc}px ${FD}`;cx.fillText('✓ '+LET[q.answer],tx,ty);cx.restore();}
+}
+function drawEnd(t,w,h,sc,b){
+  cx.save();cx.globalAlpha=Math.min(1,t/.6);cx.font=`${120*sc}px ${FB}`;cx.fillText('💬',w/2,h*.28);
+  const txt=endText();cx.direction=rtl(txt);cx.fillStyle='#f4f1ff';
+  const f=fit(txt,w*.82,70*sc,36*sc,4,800,FD);lines(f.L,w/2,h*.46,f.px*1.2);cx.direction='ltr';
+  const p=1+.03*Math.sin(t*4),bw=Math.min(w*.7,640*sc),bh=170*sc;
+  cx.translate(w/2,h*.68);cx.scale(p,p);cx.beginPath();cx.roundRect(-bw/2,-bh/2,bw,bh,bh*.25);
+  cx.fillStyle='rgba(255,201,51,.12)';cx.fill();cx.lineWidth=4*b;cx.strokeStyle='#ffc933';cx.stroke();
+  cx.fillStyle='#ffc933';cx.font=`800 ${84*sc}px ${FD}`;cx.fillText(`Score: __ / ${Q.length}`,0,0);cx.restore();
+}
+
+/* ---------- Sizes + file type ---------- */
+const FORMATS=[
+{id:'youtube',label:'YouTube / Facebook / X',sub:'Landscape 16:9 · 1920×1080',w:1920,h:1080,lay:{q:.23,o:.40,st:.145,ow:.6,tx:.9,ty:.58}},
+{id:'vertical',label:'TikTok / Reels / Shorts',sub:'Vertical 9:16 · 1080×1920',w:1080,h:1920,lay:{q:.22,o:.37,st:.108,ow:.86,tx:.5,ty:.8}},
+{id:'portrait',label:'Facebook / Instagram feed',sub:'Portrait 4:5 · 1080×1350',w:1080,h:1350,lay:{q:.23,o:.39,st:.125,ow:.88,tx:.5,ty:.9}},
+{id:'square',label:'Instagram / Facebook post',sub:'Square 1:1 · 1080×1080',w:1080,h:1080,lay:{q:.255,o:.4,st:.135,ow:.88,tx:.5,ty:.93}}];
+let FM=FORMATS[3];
+function applyFormat(f,save=true){
+  if(isRec)return;FM=f;cv.width=f.w;cv.height=f.h;const r=f.w/f.h,st=$('stage');
+  st.style.aspectRatio=`${f.w} / ${f.h}`;st.style.maxWidth=Math.round(Math.min(r>1?720:540,640*r))+'px';
+  [...$('fl').children].forEach((b,i)=>b.classList.toggle('on',FORMATS[i]===f));
+  if(save)store('noor_format',f.id);redraw();
+}
+FORMATS.forEach(f=>{const b=document.createElement('button');b.type='button';b.className='fm';b.innerHTML=`${f.label}<small>${f.sub}</small>`;b.onclick=()=>applyFormat(f);$('fl').appendChild(b);});
+function pickType(){
+  const want=$('f-type').value,ok=l=>l.find(t=>MediaRecorder.isTypeSupported(t));
+  let type=null;
+  if(want!=='webm')type=ok(['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2']);  // H.264 + AAC only
+  if(!type)type=ok(['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'])||'';
+  return{type,ext:type.startsWith('video/mp4')?'mp4':'webm',fell:want==='mp4'&&!type.startsWith('video/mp4')};
+}
+function hint(){$('fh').textContent=window.MediaRecorder&&pickType().ext==='mp4'?'Your browser can save MP4 directly.':'Your browser can only save WebM. For TikTok or Instagram, convert it to MP4 first (HandBrake, VLC or CloudConvert).';}
+$('f-type').onchange=hint;
+
+/* ---------- Page name + logo ---------- */
+const brand={show:true,name:'',pos:'top',shape:'circle',scale:1,img:null};
+function readBrand(){
+  brand.show=$('b-show').checked;brand.name=$('b-name').value.trim();brand.pos=$('b-pos').value;brand.shape=$('b-shape').value;brand.scale=parseFloat($('b-size').value);
+  store('noor_brand',JSON.stringify({show:brand.show,name:brand.name,pos:brand.pos,shape:brand.shape,scale:brand.scale}));redraw();
+}
+['b-show','b-name','b-pos','b-shape','b-size'].forEach(id=>$(id).oninput=$(id).onchange=readBrand);
+function setLogo(url){if(!url){brand.img=null;return}const im=new Image();im.onload=()=>{brand.img=im;redraw()};im.src=url;}
+$('b-logo').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;const r=new FileReader();
+  r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,400/Math.max(im.width,im.height)),c=document.createElement('canvas');
+    c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+    const u=c.toDataURL('image/png');setLogo(u);store('noor_brand_logo',u);status('Logo added.','ok')};im.onerror=()=>status('Could not read that image.','err');im.src=r.result;};
+  r.readAsDataURL(f);
+};
+$('b-clear').onclick=()=>{$('b-logo').value='';brand.img=null;try{localStorage.removeItem('noor_brand_logo')}catch(e){}redraw();};
+function drawBrand(w,h,base,alpha){
+  if(!brand.show||(!brand.name&&!brand.img))return;
+  const v=h>w*1.3,bs=base*(v?1.25:1)*brand.scale,logoH=104*bs,gap=22*bs,y=brand.pos==='top'?h*(v?.075:.08):h*(v?.86:.92);
+  cx.save();cx.globalAlpha=alpha;cx.textBaseline='middle';cx.textAlign='left';cx.direction='ltr';
+  let lw=0,lh=0;if(brand.img){lh=logoH;lw=brand.shape==='original'?logoH*brand.img.width/brand.img.height:logoH;}
+  let fs=40*bs,tw=0;
+  if(brand.name)for(let i=0;i<12;i++){cx.font=`700 ${fs}px ${FB}`;tw=cx.measureText(brand.name).width;if(lw+(lw?gap:0)+tw<=w*.88)break;fs*=.9;}
+  let x=(w-(lw+(lw&&tw?gap:0)+tw))/2;
+  if(brand.img){
+    cx.save();const top=y-lh/2;
+    if(brand.shape==='circle'){cx.beginPath();cx.arc(x+lw/2,y,lw/2,0,7);cx.clip();}
+    else if(brand.shape==='rounded'){cx.beginPath();cx.roundRect(x,top,lw,lh,lw*.2);cx.clip();}
+    if(brand.shape==='original')cx.drawImage(brand.img,x,top,lw,lh);
+    else{const m=Math.min(brand.img.width,brand.img.height);cx.drawImage(brand.img,(brand.img.width-m)/2,(brand.img.height-m)/2,m,m,x,top,lw,lh);}
+    cx.restore();
+    if(brand.shape==='circle'){cx.beginPath();cx.arc(x+lw/2,y,lw/2,0,7);cx.strokeStyle='#ffc933';cx.lineWidth=3*bs;cx.stroke();}
+    x+=lw+gap;
+  }
+  if(brand.name){cx.font=`700 ${fs}px ${FB}`;cx.fillStyle='#fff';cx.shadowColor='rgba(0,0,0,.6)';cx.shadowBlur=10*bs;cx.fillText(brand.name,x,y);}
+  cx.restore();
+}
+
+/* ---------- Recording ---------- */
+async function record(list,name){
+  const p=pickType(),opt={videoBitsPerSecond:8e6,audioBitsPerSecond:128000};if(p.type)opt.mimeType=p.type;
+  const ms=new MediaStream([...cv.captureStream(30).getVideoTracks(),...recDest.stream.getAudioTracks()]);
+  const rec=new MediaRecorder(ms,opt),ch=[];rec.ondataavailable=e=>e.data.size&&ch.push(e.data);
+  const done=new Promise(r=>rec.onstop=r);rec.start(250);
+  const ok=await run(list);await sleep(700);rec.stop();await done;
+  if(!ok)return null;
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(ch,{type:rec.mimeType||'video/'+p.ext}));
+  a.download=`${name}-${FM.w}x${FM.h}.${p.ext}`;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);await sleep(400);
+  return p;
+}
+$('rec').onclick=async()=>{
+  if(isRec||playing)return;
+  try{ensure();await prep(ALL());}catch(e){status(e.message,'err');return;}
+  isRec=true;ui();const sep=$('s-exp').value==='sep',jobs=sep?ALL().map(i=>[i]):[ALL()];let last=null;
+  for(let j=0;j<jobs.length;j++){
+    status(sep?`Recording file ${j+1} of ${jobs.length}…`:'Recording the full video…');
+    const i=jobs[j][0],name='mcq-'+FM.id+(sep?(i<Q.length?'-q'+(i+1):'-score'):'');
+    const r=await record(jobs[j].map(k=>segs[k]),name);if(!r)break;last=r;
+  }
+  isRec=false;ui();redraw();
+  if(last)status(`Saved ${last.ext.toUpperCase()} (${FM.w}×${FM.h}).`+(last.fell?' Your browser cannot save MP4, so WebM was used.':'')+(sep?' If only one file arrived, allow multiple downloads for this page.':''),'ok');
+};
+
+/* ---------- Tabs ---------- */
+function showTab(t){
+  document.querySelectorAll('.tabs button').forEach(b=>{const on=b.dataset.t===t;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});
+  ['q','v','a','b'].forEach(k=>{$('pane-'+k).hidden=k!==t});store('mcq_tab',t);
+}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>showTab(b.dataset.t));
+
+/* ---------- Start ---------- */
+(function init(){
+  showTab(['q','v','a','b'].includes(fetchS('mcq_tab'))?fetchS('mcq_tab'):'q');
+  const k=fetchS('noor_gemini_key');if(k)$('g-key').value=k;
+  const m=fetchS('noor_gemini_model');if(m)$('g-model').value=m;
+  try{const sb=JSON.parse(fetchS('noor_brand')||'null');if(sb){$('b-show').checked=sb.show!==false;$('b-name').value=sb.name||'';$('b-pos').value=sb.pos||'top';$('b-shape').value=sb.shape||'circle';$('b-size').value=sb.scale||1;}}catch(e){}
+  setLogo(fetchS('noor_brand_logo'));readBrand();buildPrompt();hint();
+  setQuiz(parseQuiz(JSON.stringify(SAMPLE)).questions);
+  applyFormat(FORMATS.find(f=>f.id===fetchS('noor_format'))||FORMATS[3],false);
+  Promise.all(['800 40px "Bricolage Grotesque"','600 30px "Plus Jakarta Sans"','700 30px Amiri'].map(f=>document.fonts.load(f))).then(redraw).catch(()=>{});
+})();
+</script>
+<a id="kyu-home" href="../index.html" aria-label="Know Your Ummah home" style="display:none"><img src="../assets/logo.png" alt="" width="36" height="36"></a>
+<style>
+html{-webkit-text-size-adjust:100%}
+button,select,summary,label{touch-action:manipulation}
+@media (max-width:820px){input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),select,textarea{font-size:16px!important}}
+@media (display-mode: standalone){#kyu-home{display:block!important;position:fixed;left:max(10px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));z-index:2147483000;width:38px;height:38px;border-radius:50%;overflow:hidden;border:1.5px solid #e6bf5a;box-shadow:0 2px 10px #0009;opacity:.85}#kyu-home img{display:block;width:100%;height:100%}}
+</style>
+</body>
+</html>

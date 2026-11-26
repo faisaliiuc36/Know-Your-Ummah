@@ -1,0 +1,1285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hijri Calendar — Sunnah of Every Islamic Month — Video Generator</title>
+<!--
+  ============================================================================
+  Hijri Calendar · Sunnah of Every Islamic Month — Automated Video Generator
+  ----------------------------------------------------------------------------
+  One self-contained file. No libraries, no build step.
+  Same engine as the Daily Sunnah & Hadith Clock:
+    * everything is drawn on one <canvas>
+    * audio is synthesised with Web Audio and captured in the export
+    * "Record & Download Video" replays Muharram -> Dhul Hijjah with MediaRecorder
+  The calendar wheel shows the 12 Hijri months; the glowing moon travels round it
+  and each month shows ONE authentic practice of the Prophet ﷺ with its source.
+  ============================================================================
+-->
+<style>
+  :root{
+    --bg:#0b0f1a; --panel:#121a2b; --panel2:#18223a; --line:#2a3756;
+    --gold:#e6c36a; --gold2:#b8902f; --text:#e9edf7; --mut:#93a0bd; --red:#e5484d;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:radial-gradient(1200px 700px at 50% -10%,#16213a,#0b0f1a);
+    color:var(--text); font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; min-height:100vh;
+  }
+  header.top{padding:18px 20px 4px;text-align:center}
+  header.top h1{margin:0;font:600 22px Georgia,"Times New Roman",serif;color:var(--gold);letter-spacing:.5px}
+  header.top p{margin:4px 0 0;color:var(--mut);font-size:13px}
+  .stage{display:flex;justify-content:center;padding:14px 14px 6px}
+  canvas#cv{
+    max-width:100%; max-height:70vh; width:auto; height:auto; display:block;
+    border-radius:14px; box-shadow:0 18px 60px rgba(0,0,0,.55),0 0 0 1px rgba(230,195,106,.25); background:#000;
+  }
+  .panel{
+    max-width:1060px;margin:10px auto 30px;padding:16px;border:1px solid var(--line);
+    background:linear-gradient(180deg,var(--panel2),var(--panel));border-radius:16px;
+    display:flex;flex-direction:column;gap:14px;
+  }
+  .row{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center}
+  .grp{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .lbl{color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.8px}
+  .btn{background:#202c49;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 16px;font:inherit;cursor:pointer;transition:.15s}
+  .btn:hover:not(:disabled){border-color:var(--gold);transform:translateY(-1px)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn.primary{background:linear-gradient(#ecd283,#c99a2e);color:#1a1405;font-weight:700;border-color:#e9cc79;min-width:104px}
+  .btn.rec{background:linear-gradient(#f0585d,#c92f35);border-color:#ff7a7f;color:#fff;font-weight:700;padding:11px 22px;font-size:16px}
+  .btn.rec.on{background:#3a1b1f;border-color:var(--red)}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .seg button{background:transparent;color:var(--mut);border:0;padding:8px 14px;cursor:pointer;font:inherit}
+  .seg button+button{border-left:1px solid var(--line)}
+  .seg button[aria-pressed="true"]{background:linear-gradient(#ecd283,#c99a2e);color:#1a1405;font-weight:700}
+  .seg button:disabled{opacity:.5;cursor:not-allowed}
+  input[type=date]{color-scheme:dark}
+  input[type=text]{width:190px}
+  select,input[type=password],input[type=date],input[type=text]{background:#0e1526;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit}
+  select{max-width:300px}
+  input[type=password]{width:260px}
+  .chip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer;user-select:none;background:#0e1526}
+  .chip input{accent-color:#d9ae3f}
+  .chip:has(input:checked){border-color:var(--gold);background:rgba(230,195,106,.12)}
+  .recwrap{display:flex;flex-wrap:wrap;align-items:center;gap:14px}
+  .recbar{flex:1;min-width:180px;height:10px;border-radius:99px;background:#0e1526;border:1px solid var(--line);overflow:hidden}
+  .recbar>div{height:100%;width:0;background:linear-gradient(90deg,#f0585d,#ffb36b)}
+  #recPct{min-width:46px;text-align:right;font-variant-numeric:tabular-nums;color:var(--mut)}
+  #status{color:var(--mut);font-size:13px;min-height:20px}
+  #status a{color:var(--gold)}
+  .hint{color:var(--mut);font-size:12px}
+  kbd{background:#0e1526;border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:11px}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1>Hijri Calendar — Sunnah of Every Islamic Month</h1>
+  <p>Generate a ready-to-post video: Muharram → Dhul Hijjah, one authentic practice of the Prophet ﷺ for each month.</p>
+</header>
+
+<div class="stage"><canvas id="cv" width="1280" height="720" aria-label="Hijri calendar and Sunnah video"></canvas></div>
+
+<section class="panel">
+  <div class="row">
+    <div class="grp">
+      <button class="btn primary" id="btnPlay">▶ Play</button>
+      <button class="btn" id="btnRestart">⟲ Restart</button>
+    </div>
+    <div class="grp">
+      <span class="lbl">Page name</span>
+      <input type="text" id="brandIn" value="Know Your Ummah" maxlength="30" aria-label="Page name shown in the video">
+    </div>
+    <div class="grp">
+      <span class="lbl">Hijri year</span>
+      <select id="yearIn" aria-label="Hijri year"></select>
+    </div>
+    <div class="grp">
+      <span class="lbl">Month jump</span>
+      <select id="selMonth" aria-label="Month jump"></select>
+    </div>
+    <div class="grp">
+      <span class="lbl">Seconds per month</span>
+      <div class="seg" id="segInterval">
+        <button data-v="10" aria-pressed="false">10s</button>
+        <button data-v="12" aria-pressed="false">12s</button>
+        <button data-v="14" aria-pressed="true">14s</button>
+        <button data-v="16" aria-pressed="false">16s</button>
+      </div>
+    </div>
+    <div class="grp">
+      <span class="lbl">Brand (9:16)</span>
+      <div class="seg" id="segBrand" title="Where the page name sits in 9:16. Bottom may be covered by the Reels caption.">
+        <button data-v="top" aria-pressed="true">Top</button>
+        <button data-v="bottom" aria-pressed="false">Bottom</button>
+      </div>
+    </div>
+    <div class="grp">
+      <span class="lbl">Format</span>
+      <div class="seg" id="segFormat">
+        <button data-v="16:9" aria-pressed="true" title="YouTube landscape 1280×720">16:9 YouTube</button>
+        <button data-v="9:16" aria-pressed="false" title="Reels / Shorts / TikTok 720×1280">9:16 Reels · Shorts · TikTok</button>
+        <button data-v="1:1" aria-pressed="false" title="Instagram / Facebook square 1080×1080">1:1 Square</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <span class="lbl">Audio</span>
+    <label class="chip"><input type="checkbox" id="optChime" checked> Chime &amp; Whoosh</label>
+    <label class="chip"><input type="checkbox" id="optDrone" checked> Ambient Music</label>
+    <label class="chip"><input type="checkbox" id="optVoice"> Voice Narration</label>
+    <input type="password" id="geminiKey" placeholder="Optional Gemini API key" autocomplete="off" aria-label="Optional Gemini API key">
+  </div>
+  <div class="hint">
+    Voice: without a key, your browser's built-in voice reads each month (heard live, <b>not</b> embedded in the file).
+    With a Gemini key, narration is generated as audio and <b>is</b> captured in the exported video. The key stays in this tab only.
+    Narration fits best at 14–16 s per month.
+  </div>
+
+  <div class="row">
+    <span class="lbl">Look</span>
+    <label class="chip"><input type="checkbox" id="optIntro" checked> Hook Intro</label>
+    <label class="chip"><input type="checkbox" id="optWords" checked> Word-by-word text</label>
+    <label class="chip"><input type="checkbox" id="optFx" checked> Month-change effects</label>
+    <input type="text" id="hookIn" value="What did the Prophet ﷺ do in every Islamic month?" maxlength="70" style="width:340px" aria-label="Hook line shown at the start">
+  </div>
+
+  <div class="recwrap">
+    <button class="btn rec" id="btnRec">● Record &amp; Download Video</button>
+    <div class="recbar" aria-hidden="true"><div id="recFill"></div></div>
+    <span id="recPct">0%</span>
+  </div>
+  <div id="status"></div>
+  <div class="hint">
+    In 9:16 the bottom ~17% of the frame is left empty on purpose, so Facebook/Instagram Reels can show the page name and caption.
+    The Hijri date line uses the Umm al-Qura calendar; real month starts depend on local moon sighting, so it can differ by a day.
+    Sacred months (Muharram, Rajab, Dhul Qa'dah, Dhul Hijjah) are marked with a dot.
+    Shortcuts: <kbd>Space</kbd> play/pause · <kbd>R</kbd> restart · <kbd>←</kbd>/<kbd>→</kbd> previous/next month.
+    Keep this tab visible while recording. Quotes are given as meanings, paraphrased for brevity — please verify the wording and grading against the cited collections before publishing.
+  </div>
+</section>
+
+<script>
+(() => {
+'use strict';
+
+/* ==========================================================================
+   1. DATA — the 12 Hijri months. Quotes are English meanings (paraphrased).
+   Each entry uses only well-known reports from Sahih al-Bukhari / Sahih Muslim
+   (or notes honestly where no specific authentic practice exists).
+   ========================================================================== */
+const COUNT = 12;
+const HM = [
+  { i:1, en:"Muharram", full:"Muharram", lbl:"Muharram", ar:"مُحَرَّم", sacred:true,
+    bg:[[10,12,38],[38,24,70]], tag:"Sacred Month · Ashura",
+    title:"Fast on Ashura",
+    quote:"The best fasting after Ramadan is in the month of Muharram. The Prophet ﷺ fasted on Ashura. He said: if I live until next year, I will also fast on the 9th.",
+    ref:"Sahih Muslim 1163 · 1134" },
+  { i:2, en:"Safar", full:"Safar", lbl:"Safar", ar:"صَفَر", sacred:false,
+    bg:[[8,16,40],[22,40,72]], tag:"No Superstition",
+    title:"No Bad Luck in Safar",
+    quote:"Nothing spreads without Allah's will. There are no bad omens, and there is no bad luck in the month of Safar.",
+    ref:"Sahih al-Bukhari 5757 · Sahih Muslim 2220" },
+  { i:3, en:"Rabi' al-Awwal", full:"Rabi' al-Awwal", lbl:"Rabi I", ar:"رَبِيع الأَوَّل", sacred:false,
+    bg:[[8,22,44],[20,60,80]], tag:"Monday Fasting",
+    title:"Fast on Mondays",
+    quote:"The Prophet ﷺ was asked about fasting on Monday. He said: ‘I was born on this day, and the first revelation came to me on this day.’",
+    ref:"Sahih Muslim 1162" },
+  { i:4, en:"Rabi' al-Thani", full:"Rabi' al-Thani", lbl:"Rabi II", ar:"رَبِيع الآخِر", sacred:false,
+    bg:[[10,20,46],[36,48,92]], tag:"Every Month",
+    title:"Fast Three Days Every Month",
+    quote:"The Prophet ﷺ advised me to do three things: fast three days every month, pray two rak'ahs of Duha, and pray Witr before I sleep.",
+    ref:"Sahih al-Bukhari 1981 · Sahih Muslim 721" },
+  { i:5, en:"Jumada al-Awwal", full:"Jumada al-Awwal", lbl:"Jumada I", ar:"جُمَادَى الأُولَى", sacred:false,
+    bg:[[14,14,44],[52,34,86]], tag:"Night Prayer",
+    title:"Pray in the Last Third of the Night",
+    quote:"Every night, in the last third of the night, Allah says: ‘Who is calling Me, so I can answer? Who is asking Me, so I can give? Who is asking forgiveness, so I can forgive?’",
+    ref:"Sahih al-Bukhari 1145 · Sahih Muslim 758" },
+  { i:6, en:"Jumada al-Thani", full:"Jumada al-Thani", lbl:"Jumada II", ar:"جُمَادَى الآخِرَة", sacred:false,
+    bg:[[12,18,40],[40,40,76]], tag:"Charity",
+    title:"Give Charity From Honest Money",
+    quote:"If someone gives even one date from honest money, Allah accepts it and makes it grow, until it becomes as big as a mountain.",
+    ref:"Sahih al-Bukhari 1410 · Sahih Muslim 1014" },
+  { i:7, en:"Rajab", full:"Rajab", lbl:"Rajab", ar:"رَجَب", sacred:true,
+    bg:[[8,14,36],[18,34,70]], tag:"Sacred Month",
+    title:"Respect the Sacred Months",
+    quote:"A year has twelve months. Four of them are sacred: Dhul Qa'dah, Dhul Hijjah, Muharram, and Rajab.",
+    ref:"Sahih al-Bukhari 3197 · Sahih Muslim 1679",
+    note:"No authentic hadith gives special fasting or prayers for Rajab. Avoid sin and keep your normal worship." },
+  { i:8, en:"Sha'ban", full:"Sha'ban", lbl:"Sha'ban", ar:"شَعْبَان", sacred:false,
+    bg:[[14,12,40],[60,36,84]], tag:"Fast More",
+    title:"Fast More in Sha'ban",
+    quote:"Aisha said: I never saw the Prophet ﷺ fast a full month except Ramadan. And I never saw him fast more in any month than in Sha'ban.",
+    ref:"Sahih al-Bukhari 1969 · Sahih Muslim 1156" },
+  { i:9, en:"Ramadan", full:"Ramadan", lbl:"Ramadan", ar:"رَمَضَان", sacred:false,
+    bg:[[4,22,32],[14,64,72]], tag:"Fasting · Night Prayer · Qadr",
+    title:"Fast, Pray, and Look for Laylat al-Qadr",
+    quote:"Whoever fasts in Ramadan with faith, hoping for Allah's reward, will have their past sins forgiven. Look for Laylat al-Qadr on the odd nights of the last ten days.",
+    ref:"Sahih al-Bukhari 38 · 2017" },
+  { i:10, en:"Shawwal", full:"Shawwal", lbl:"Shawwal", ar:"شَوَّال", sacred:false,
+    bg:[[18,16,44],[86,56,92]], tag:"Six Days",
+    title:"Fast Six Days After Ramadan",
+    quote:"Whoever fasts in Ramadan and then fasts six days in Shawwal, it is like fasting for the whole year.",
+    ref:"Sahih Muslim 1164" },
+  { i:11, en:"Dhul Qa'dah", full:"Dhul Qa'dah", lbl:"Dhul Qa'dah", ar:"ذُو القَعْدَة", sacred:true,
+    bg:[[10,16,36],[30,48,70]], tag:"Sacred Month · Umrah",
+    title:"The Prophet's ﷺ Umrah Month",
+    quote:"The Prophet ﷺ made four Umrahs. All of them were in Dhul Qa'dah, except the one he made with his Hajj.",
+    ref:"Sahih al-Bukhari 1780 · Sahih Muslim 1253" },
+  { i:12, en:"Dhul Hijjah", full:"Dhul Hijjah", lbl:"Dhul Hijjah", ar:"ذُو الحِجَّة", sacred:true,
+    bg:[[20,14,34],[90,50,64]], tag:"Ten Days · Arafah",
+    title:"Do Good in the First Ten Days",
+    quote:"No good deed is more loved by Allah than in these ten days. About fasting on the Day of Arafah, he said: I hope Allah will forgive the sins of the year before and the year after.",
+    ref:"Sahih al-Bukhari 969 · Sahih Muslim 1162" }
+];
+
+const SERIF  = 'Georgia, "Times New Roman", "Noto Serif", serif';
+const SANS   = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+const ARABIC = '"Amiri","Noto Naskh Arabic","Scheherazade New","Traditional Arabic","Segoe UI",Arial,serif';
+
+const FORMATS = {
+  '16:9': { w:1280, h:720,  name:'youtube-16x9', bitrate:6_000_000 },
+  '9:16': { w:720,  h:1280, name:'reels-9x16',   bitrate:6_000_000 },
+  '1:1':  { w:1080, h:1080, name:'square-1x1',   bitrate:8_000_000 }
+};
+const GEMINI_TTS_MODEL = 'gemini-2.5-flash-preview-tts';
+const RECORD_TAIL = 1.5;
+
+/* ==========================================================================
+   2. HELPERS & STATE
+   ========================================================================== */
+const TAU = Math.PI * 2;
+const $ = id => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const lerpArr = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
+const smooth = t => { t = clamp(t); return t * t * (3 - 2 * t); };
+const easeInOutCubic = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const easeOutCubic = t => 1 - Math.pow(1 - t, 3);
+const easeOutBack = t => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
+const rgb  = a => `rgb(${a[0] | 0},${a[1] | 0},${a[2] | 0})`;
+const rgba = (a, al) => `rgba(${a[0] | 0},${a[1] | 0},${a[2] | 0},${al})`;
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function rr(c, x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  c.beginPath(); c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);         c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+function wrapLines(m, text, maxW) {
+  const words = text.split(/\s+/), lines = []; let cur = '';
+  for (const w of words) {
+    const test = cur ? cur + ' ' + w : w;
+    if (m.measureText(test).width <= maxW || !cur) cur = test; else { lines.push(cur); cur = w; }
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+const fmtDur = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+
+/* ---- dates: Gregorian label + Hijri date (Umm al-Qura via Intl) ---- */
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const GM = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const HFMT = (() => { try { return new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { day: 'numeric', month: 'numeric', year: 'numeric' }); } catch (_) { return null; } })();
+function hijriOf(y, m, d) {
+  if (!HFMT) return null;
+  try {
+    const parts = HFMT.formatToParts(new Date(y, m - 1, d, 12));
+    const g = (...types) => { const p = parts.find(x => types.includes(x.type)); return p ? parseInt(String(p.value).replace(/\D/g, ''), 10) : NaN; };
+    const r = { d: g('day'), m: g('month'), y: g('year', 'relatedYear') };
+    return (r.m >= 1 && r.m <= 12 && r.d >= 1 && r.y > 1000) ? r : null;
+  } catch (_) { return null; }
+}
+const dateLabel = () => {
+  const a = MCAL[0], z = MCAL[COUNT - 1];
+  const span = (a && a.g0 && z && z.g1)
+    ? `  ·  approx. ${a.g0.getDate()} ${GMS[a.g0.getMonth()]} ${a.g0.getFullYear()} – ${z.g1.getDate()} ${GMS[z.g1.getMonth()]} ${z.g1.getFullYear()}` : '';
+  return `Hijri Year ${state.hy} AH${span}`;
+};
+
+const cv = $('cv');
+const ctx = cv.getContext('2d', { alpha: false });
+const mctx = document.createElement('canvas').getContext('2d');
+
+const state = {
+  fmt: '16:9',
+  S: 14,
+  t: 0,
+  playing: false, recording: false,
+  lastSlot: -1, chimedSlot: -1,
+  hy: 1448, hijri: null,   // hy = selected Hijri year; hijri = today's Hijri date (for the 'today' ring)
+  brand: 'Know Your Ummah',
+  brandPos: 'top',
+  hook: 'What did the Prophet ﷺ do in every Islamic month?'
+};
+const opts = { chime: true, drone: true, voice: false, intro: true, words: true, fx: true };
+let anim = 0;
+let L = null;
+let cardCache = {};
+
+const total = () => COUNT * state.S;
+const introLen = () => opts.intro ? 2.6 : 0;
+const sweepDur = () => Math.min(1.8, state.S * 0.3);
+const fadeDur  = () => Math.min(1.1, state.S * 0.22);
+
+/* ==========================================================================
+   3. LAYOUTS
+   ========================================================================== */
+function computeLayout(fmt) {
+  const { w: W, h: H } = FORMATS[fmt];
+  const u = Math.min(W, H) / 720;
+  const o = { W, H, u, footLines: 2 };
+  if (fmt === '16:9') {
+    o.brandY = H * 0.034; o.brandSize = H * 0.024;
+    o.titleY = H * 0.108; o.titleSize = H * 0.05;
+    o.dateY = H * 0.163; o.dateSize = H * 0.03;
+    o.cal = { x: W * 0.04, y: H * 0.205, w: W * 0.45, h: H * 0.65 };
+    o.card = { x: W * 0.52, y: H * 0.205, w: W * 0.43, h: H * 0.62 };
+    o.bar = { x: W * 0.08, w: W * 0.84, y: H * 0.927, h: H * 0.012 };
+    o.footY = H * 0.969; o.small = 16;
+  } else if (fmt === '9:16') {
+    // bottom ~17% stays clear for Reels UI
+    o.brandY = H * 0.040; o.brandSize = W * 0.03;
+    o.titleY = H * 0.096; o.titleSize = W * 0.047;
+    o.dateY = H * 0.124; o.dateSize = W * 0.028;
+    o.cal = { x: W * 0.06, y: H * 0.158, w: W * 0.88, h: H * 0.345 };
+    o.card = { x: W * 0.06, y: H * 0.513, w: W * 0.88, h: H * 0.267 };
+    o.bar = { x: W * 0.08, w: W * 0.84, y: H * 0.830, h: H * 0.0075 };
+    o.footY = H * 0.858; o.small = 20;
+  } else {
+    o.brandY = H * 0.033; o.brandSize = W * 0.019;
+    o.titleY = H * 0.097; o.titleSize = W * 0.042;
+    o.dateY = H * 0.142; o.dateSize = W * 0.022;
+    o.cal = { x: W * 0.19, y: H * 0.178, w: W * 0.62, h: H * 0.40 };
+    o.card = { x: W * 0.07, y: H * 0.595, w: W * 0.86, h: H * 0.28 };
+    o.bar = { x: W * 0.08, w: W * 0.84, y: H * 0.925, h: H * 0.0095 };
+    o.footY = H * 0.965; o.small = 22;
+  }
+  o.R = o.cal.w * 0.25; o.cx = o.cal.x + o.cal.w / 2; o.cy = o.cal.y + o.cal.h / 2;
+  if (fmt === '9:16' && state.brandPos === 'bottom') { o.brandY = H * 0.915; o.titleY = H * 0.062; o.dateY = H * 0.092; }
+  return o;
+}
+
+/* ==========================================================================
+   4. BACKGROUND (deep night sky whose tint follows the month)
+   ========================================================================== */
+function bgAt(H) {
+  const x = clamp(H, 0, COUNT - 1), i0 = Math.floor(x), i1 = Math.min(COUNT - 1, i0 + 1), t = smooth(x - i0);
+  return { top: lerpArr(HM[i0].bg[0], HM[i1].bg[0], t), bot: lerpArr(HM[i0].bg[1], HM[i1].bg[1], t) };
+}
+const prng = mulberry32(2024);
+const STARS = Array.from({ length: 120 }, () => ({ x: prng(), y: prng() * 0.85, r: 0.5 + prng() * 1.6, ph: prng() * TAU, sp: 0.6 + prng() * 1.8 }));
+const MOTES = Array.from({ length: 40 }, () => ({ x: prng(), y: prng(), r: 1.5 + prng() * 3.5, ph: prng() * TAU, sp: 0.004 + prng() * 0.012 }));
+
+function drawCrescentShape(c, x, y, r, rot) {
+  c.save(); c.translate(x, y); c.rotate(rot);
+  c.beginPath(); c.arc(0, 0, r, 0, TAU); c.clip();
+  c.beginPath(); c.rect(-r * 2, -r * 2, r * 4, r * 4);
+  c.arc(r * 0.45, -r * 0.15, r * 0.9, 0, TAU);
+  c.fillStyle = '#f6efc8'; c.fill('evenodd');
+  c.restore();
+}
+
+function drawBackground(c, bg) {
+  const { W, H, cx, cy, R, u } = L;
+  const g = c.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, rgb(bg.top)); g.addColorStop(1, rgb(bg.bot));
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  const gl = c.createRadialGradient(cx, cy, R * 0.2, cx, cy, R * 2.6);
+  gl.addColorStop(0, 'rgba(230,195,106,0.26)'); gl.addColorStop(1, 'rgba(230,195,106,0)');
+  c.fillStyle = gl; c.fillRect(0, 0, W, H);
+  for (const s of STARS) {
+    const tw = 0.55 + 0.45 * Math.sin(anim * s.sp + s.ph);
+    c.fillStyle = `rgba(255,250,230,${(0.85 * tw).toFixed(3)})`;
+    c.beginPath(); c.arc(s.x * W, s.y * H, s.r * u, 0, TAU); c.fill();
+  }
+  for (const m of MOTES) {
+    const y = ((m.y - anim * m.sp) % 1 + 1) % 1;
+    const x = m.x + Math.sin(anim * 0.3 + m.ph) * 0.015;
+    const a = 0.08 + 0.12 * (0.5 + 0.5 * Math.sin(anim * 0.8 + m.ph)), r = m.r * u * 2.4;
+    const mg = c.createRadialGradient(x * W, y * H, 0, x * W, y * H, r);
+    mg.addColorStop(0, `rgba(255,236,170,${a.toFixed(3)})`); mg.addColorStop(1, 'rgba(255,236,170,0)');
+    c.fillStyle = mg; c.beginPath(); c.arc(x * W, y * H, r, 0, TAU); c.fill();
+  }
+}
+
+/* ==========================================================================
+   5. THE CALENDAR PAGE — month tabs, weekday header, day grid, marked Sunnah days
+   ========================================================================== */
+const GMS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+// Which days to mark in each month (main = gold, soft = outlined, tint = whole month)
+const MK = [
+  { main: [10], soft: [9], leg: [['main', 'Ashura (10th)'], ['soft', '9th']] },
+  { leg: [], note: 'No special days — keep your regular worship' },
+  { dow: [1], leg: [['soft', 'Mondays']] },
+  { soft: [13, 14, 15], leg: [['soft', 'Days 13–15 (recommended)']] },
+  { leg: [], note: 'Every night — pray in the last third' },
+  { leg: [], note: 'Every day — give what you can' },
+  { tint: true, leg: [['tint', 'Whole month is sacred']] },
+  { tint: true, leg: [['tint', 'Fast often this month']] },
+  { tint: true, soft: [21, 23, 25, 27, 29], leg: [['tint', 'Fasting days'], ['soft', 'Odd nights, last ten']] },
+  { main: [1], soft: [2, 3, 4, 5, 6, 7], leg: [['main', 'Eid al-Fitr'], ['soft', 'Six days (any days)']] },
+  { tint: true, leg: [['tint', 'Sacred month · Umrah']] },
+  { soft: [1, 2, 3, 4, 5, 6, 7, 8], main: [9, 10], leg: [['soft', 'First ten days'], ['main', 'Arafah 9 · Eid 10']] }
+];
+let MCAL = {};
+// Real weekday of day 1 and month length for the chosen Hijri year (Umm al-Qura), found by scanning the dates.
+function buildMonthCal() {
+  MCAL = {};
+  const hy = state.hy, f = 621.57 + 0.970229 * hy, gy = Math.floor(f);
+  const anchor = new Date(gy, 0, 1 + Math.round((f - gy) * 365), 12), first = {}, last = {};
+  for (let off = -25; off <= 385; off++) {
+    const dt = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + off, 12);
+    const h = hijriOf(dt.getFullYear(), dt.getMonth() + 1, dt.getDate());
+    if (!h || h.y !== hy) continue;
+    const k = h.m - 1;
+    if (!first[k]) first[k] = { dt, d: h.d };
+    last[k] = { dt, d: h.d };
+  }
+  for (let k = 0; k < COUNT; k++) {
+    if (first[k] && first[k].d === 1 && last[k] && (last[k].d === 29 || last[k].d === 30))
+      MCAL[k] = { dow: first[k].dt.getDay(), len: last[k].d, g0: first[k].dt, g1: last[k].dt };
+    else MCAL[k] = { dow: 0, len: k % 2 === 0 ? 30 : 29, g0: null, g1: null };
+  }
+}
+
+function calGeom() {
+  const { x, y, w, h } = L.cal, pad = w * 0.03;
+  const g = { x, y, w, h, pad, tabsH: w * 0.085, headH: w * 0.12, wdH: w * 0.055, legH: w * 0.065 };
+  g.cw = (w - pad * 2) / 7; g.tw = (w - pad * 2) / COUNT;
+  g.gridH = h - pad * 2 - g.tabsH - g.headH - g.wdH - g.legH;
+  g.rh = Math.min(g.gridH / 6, g.cw * 0.95);
+  g.ty = y + pad; g.hy = g.ty + g.tabsH; g.wy = g.hy + g.headH; g.gy = g.wy + g.wdH; g.ly = g.gy + g.rh * 6;
+  return g;
+}
+function markerPos(H) { const g = calGeom(); return { x: g.x + g.pad + (H + 0.5) * g.tw, y: g.ty + g.tabsH * 0.9 }; }
+
+function cellStyle(c, x, y, w, h, kind, rad) {
+  rr(c, x, y, w, h, rad);
+  if (kind === 'main') {
+    const g = c.createLinearGradient(x, y, x, y + h); g.addColorStop(0, '#ffe9a0'); g.addColorStop(1, '#d9a93a');
+    c.save(); c.shadowColor = 'rgba(255,214,102,0.55)'; c.shadowBlur = h * 0.5; c.fillStyle = g; c.fill(); c.restore();
+  } else if (kind === 'soft') {
+    c.fillStyle = 'rgba(230,195,106,0.20)'; c.fill(); c.strokeStyle = 'rgba(255,224,138,0.95)'; c.lineWidth = Math.max(1.2, h * 0.05); c.stroke();
+  } else if (kind === 'tint') {
+    c.fillStyle = 'rgba(230,195,106,0.12)'; c.fill();
+  } else { c.fillStyle = 'rgba(18,28,56,0.72)'; c.fill(); }
+}
+
+function drawCalPage(c, g, idx, alpha, dy) {
+  if (alpha <= 0.004) return;
+  const e = HM[idx], mk = MK[idx], cal = MCAL[idx] || { dow: 0, len: 30 }, u = L.u, hj = state.hijri;
+  c.save(); c.globalAlpha = alpha; c.translate(0, dy);
+
+  // header: month name (left) + Arabic (right) + year / approximate Gregorian span
+  const innerL = g.x + g.pad, innerR = g.x + g.w - g.pad;
+  c.textBaseline = 'alphabetic'; c.textAlign = 'left';
+  c.font = `700 ${g.w * 0.06}px ${SERIF}`; c.fillStyle = '#ffffff';
+  c.fillText(e.en, innerL, g.hy + g.headH * 0.52);
+  c.textAlign = 'right'; c.direction = 'rtl'; c.font = `${g.w * 0.068}px ${ARABIC}`; c.fillStyle = '#f3d98b';
+  c.fillText(e.ar, innerR, g.hy + g.headH * 0.55); c.direction = 'ltr';
+  let span = '';
+  if (cal.g0) span = ` · approx. ${cal.g0.getDate()} ${GMS[cal.g0.getMonth()]} – ${cal.g1.getDate()} ${GMS[cal.g1.getMonth()]}${cal.g0.getFullYear() !== cal.g1.getFullYear() ? ' ' + cal.g1.getFullYear() : ''}`;
+  const sub = `${e.sacred ? '● Sacred month · ' : ''}${state.hy} AH${span}`;
+  let fs = g.w * 0.029; c.textAlign = 'left'; c.font = `500 ${fs}px ${SANS}`;
+  while (c.measureText(sub).width > g.w * 0.62 && fs > 9) { fs -= 0.5; c.font = `500 ${fs}px ${SANS}`; }
+  c.fillStyle = e.sacred ? '#ffd66e' : 'rgba(233,237,247,0.75)'; c.fillText(sub, innerL, g.hy + g.headH * 0.92);
+
+  // day grid
+  const rad = Math.min(g.cw, g.rh) * 0.18;
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  for (let day = 1; day <= cal.len; day++) {
+    const pos = cal.dow + day - 1, r = Math.floor(pos / 7), col = pos % 7;
+    const x = innerL + col * g.cw + 2 * u, y = g.gy + r * g.rh + 2 * u, w = g.cw - 4 * u, h = g.rh - 4 * u;
+    let kind = mk.tint ? 'tint' : 'base';
+    if (mk.dow && mk.dow.includes(col)) kind = 'soft';
+    if (mk.soft && mk.soft.includes(day)) kind = 'soft';
+    if (mk.main && mk.main.includes(day)) kind = 'main';
+    cellStyle(c, x, y, w, h, kind, rad);
+    c.font = `${kind === 'main' ? 800 : 600} ${h * 0.5}px ${SANS}`;
+    c.fillStyle = kind === 'main' ? '#2a1c04' : '#f1f3fa';
+    c.fillText(String(day), x + w / 2, y + h / 2 + h * 0.03);
+    if (hj && hj.y === state.hy && hj.m - 1 === idx && hj.d === day) { // today
+      c.save(); c.setLineDash([4 * u, 3 * u]); c.strokeStyle = '#ffffff'; c.lineWidth = 2 * u;
+      rr(c, x - 1.5 * u, y - 1.5 * u, w + 3 * u, h + 3 * u, rad + 2 * u); c.stroke(); c.restore();
+    }
+  }
+
+  // legend (or a short note when the month has no marked days)
+  const ly = g.ly + g.legH * 0.55, lfs = g.w * 0.028;
+  c.font = `600 ${lfs}px ${SANS}`; c.textBaseline = 'middle';
+  if (mk.leg.length) {
+    const sw = lfs * 1.15, gap = lfs * 0.5, sep = lfs * 1.6;
+    const wds = mk.leg.map(([, t]) => sw + gap + c.measureText(t).width);
+    const tot = wds.reduce((a, b) => a + b, 0) + sep * (mk.leg.length - 1);
+    let x = g.x + g.w / 2 - tot / 2; c.textAlign = 'left';
+    mk.leg.forEach(([k, t], i) => {
+      cellStyle(c, x, ly - sw / 2, sw, sw, k, sw * 0.25);
+      c.fillStyle = 'rgba(243,236,214,0.92)'; c.fillText(t, x + sw + gap, ly);
+      x += wds[i] + sep;
+    });
+  } else {
+    c.textAlign = 'center'; c.font = `italic 600 ${lfs}px ${SERIF}`; c.fillStyle = 'rgba(243,236,214,0.85)';
+    c.fillText(mk.note || '', g.x + g.w / 2, ly);
+  }
+  c.restore();
+}
+
+function drawCalendar(c, v) {
+  const g = calGeom(), u = L.u, H = v.H;
+  const q = (v.u - sweepDur()) / 1.4;
+  const pk = (opts.fx && (state.playing || state.recording) && q > 0 && q < 0.5) ? Math.sin(q / 0.5 * Math.PI) : 0;
+
+  // glass panel
+  c.save(); c.shadowColor = 'rgba(0,0,0,0.45)'; c.shadowBlur = 30 * u; c.shadowOffsetY = 10 * u;
+  const pg = c.createLinearGradient(0, g.y, 0, g.y + g.h);
+  pg.addColorStop(0, 'rgba(22,32,60,0.90)'); pg.addColorStop(1, 'rgba(8,13,30,0.93)');
+  c.fillStyle = pg; rr(c, g.x, g.y, g.w, g.h, 22 * u); c.fill(); c.restore();
+  const bgd = c.createLinearGradient(g.x, g.y, g.x + g.w, g.y + g.h);
+  bgd.addColorStop(0, 'rgba(255,230,150,0.9)'); bgd.addColorStop(0.5, 'rgba(230,195,106,0.35)'); bgd.addColorStop(1, 'rgba(255,230,150,0.8)');
+  c.strokeStyle = bgd; c.lineWidth = 2 * u; rr(c, g.x + 1, g.y + 1, g.w - 2, g.h - 2, 22 * u); c.stroke();
+
+  // 12 month tabs
+  const tr = Math.min(g.tw * 0.4, g.tabsH * 0.3), cyT = g.ty + g.tabsH * 0.4;
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  for (let i = 0; i < COUNT; i++) {
+    const x = g.x + g.pad + (i + 0.5) * g.tw, w = smooth(1 - Math.abs(i - H));
+    const r = tr * (1 + 0.2 * w + 0.15 * pk * w);
+    c.beginPath(); c.arc(x, cyT, r, 0, TAU);
+    c.fillStyle = rgb(lerpArr([20, 31, 62], [236, 190, 84], w));
+    if (w > 0.05) { c.save(); c.shadowColor = `rgba(255,214,102,${(0.8 * w).toFixed(3)})`; c.shadowBlur = tr * 0.9 * w; c.fill(); c.restore(); } else c.fill();
+    c.strokeStyle = `rgba(230,195,106,${(0.35 + 0.6 * w).toFixed(3)})`; c.lineWidth = 1.3 * u; c.stroke();
+    c.font = `${w > 0.5 ? 800 : 600} ${tr * 0.95}px ${SANS}`; c.fillStyle = rgb(lerpArr([233, 237, 247], [38, 26, 6], w));
+    c.fillText(String(i + 1), x, cyT + tr * 0.04);
+    if (HM[i].sacred) { c.fillStyle = '#ffd66e'; c.beginPath(); c.arc(x + r * 0.78, cyT - r * 0.78, tr * 0.16, 0, TAU); c.fill(); }
+  }
+  // the travelling crescent moon slides under the tabs
+  const mp = markerPos(H);
+  const mg = c.createRadialGradient(mp.x, mp.y, 0, mp.x, mp.y, tr * 1.1);
+  mg.addColorStop(0, 'rgba(255,240,180,0.3)'); mg.addColorStop(1, 'rgba(255,240,180,0)');
+  c.fillStyle = mg; c.beginPath(); c.arc(mp.x, mp.y, tr * 1.1, 0, TAU); c.fill();
+  drawCrescentShape(c, mp.x, mp.y, tr * 0.5, -0.5);
+
+  // weekday header (Friday highlighted)
+  c.font = `700 ${g.w * 0.027}px ${SANS}`; c.textBaseline = 'middle';
+  WD.forEach((d, i) => {
+    c.fillStyle = i === 5 ? '#ffd66e' : 'rgba(233,237,247,0.62)';
+    c.fillText(d.toUpperCase(), g.x + g.pad + (i + 0.5) * g.cw, g.wy + g.wdH * 0.5);
+  });
+
+  // month page (cross-fades when the month changes)
+  if (v.k > 0 && v.cp < 1) drawCalPage(c, g, v.k - 1, 1 - v.cp, -v.cp * g.h * 0.02);
+  drawCalPage(c, g, v.k, v.cp, (1 - v.cp) * g.h * 0.02);
+}
+
+/* ---- month-change burst: golden sparkles around the moon when it lands ---- */
+const BURST = (() => { const r = mulberry32(99); return Array.from({ length: 40 }, () => ({ a: r() * TAU, s: 0.1 + r() * 0.6, z: 1.5 + r() * 3.2, star: r() > 0.7 })); })();
+function drawBurst(c, v) {
+  if (!opts.fx || !(state.playing || state.recording)) return;
+  const q = (v.u - sweepDur()) / 1.3;
+  if (q <= 0 || q >= 1) return;
+  const { R, u } = L, e = easeOutCubic(q), fade = 1 - q, mp = markerPos(v.k);
+  c.save(); c.translate(mp.x, mp.y); c.globalCompositeOperation = 'lighter';
+  for (const p of BURST) {
+    const rad = R * (0.05 + p.s * 0.55 * e);
+    const x = Math.cos(p.a) * rad, y = Math.sin(p.a) * rad + R * 0.1 * q * q * p.s;
+    const sz = p.z * u * (1 + (1 - q)), al = fade * (0.6 + 0.4 * Math.sin(q * 30 + p.a * 5));
+    const g = c.createRadialGradient(x, y, 0, x, y, sz * 3);
+    g.addColorStop(0, `rgba(255,236,160,${al.toFixed(3)})`); g.addColorStop(1, 'rgba(255,200,80,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(x, y, sz * 3, 0, TAU); c.fill();
+    if (p.star) {
+      c.strokeStyle = `rgba(255,250,220,${al.toFixed(3)})`; c.lineWidth = Math.max(1, u);
+      c.beginPath(); c.moveTo(x - sz * 3, y); c.lineTo(x + sz * 3, y); c.moveTo(x, y - sz * 3); c.lineTo(x, y + sz * 3); c.stroke();
+    }
+  }
+  c.restore();
+}
+
+/* ==========================================================================
+   6. HADITH CARD, BRAND, TITLE, PROGRESS, FOOTNOTE
+   ========================================================================== */
+function cardLayout(idx) {
+  const key = idx + '|' + state.fmt;
+  if (cardCache[key]) return cardCache[key];
+  const e = HM[idx], { w, h } = L.card, m = mctx;
+  const pad = Math.min(w * 0.07, h * 0.085), innerW = w - pad * 2, gap = h * 0.024;
+  const lay = { pad, innerW, gap };
+
+  lay.badgeText = `${e.en} — ${e.tag}`;
+  let bs = Math.min(w * 0.04, h * 0.07);
+  m.font = `700 ${bs}px ${SANS}`;
+  while (m.measureText(lay.badgeText).width > innerW - bs * 2 && bs > 10) { bs -= 1; m.font = `700 ${bs}px ${SANS}`; }
+  lay.bs = bs; lay.badgeH = bs * 1.85;
+
+  const ts0 = Math.min(w * 0.06, h * 0.1);
+  let ts = ts0, tl = null;
+  for (let s = ts0; s >= ts0 * 0.78; s -= 1) {
+    m.font = `700 ${s}px ${SERIF}`; const l = wrapLines(m, e.title, innerW);
+    if (l.length === 1) { ts = s; tl = l; break; }
+  }
+  if (!tl) { ts = ts0 * 0.9; for (;;) { m.font = `700 ${ts}px ${SERIF}`; tl = wrapLines(m, e.title, innerW); if (tl.length <= 2 || ts <= 14) break; ts -= 1; } }
+  lay.ts = ts; lay.titleLines = tl; lay.titleH = tl.length * ts * 1.18;
+
+  lay.divH = gap * 1.2;
+
+  let as = Math.min(w * 0.065, h * 0.078);
+  m.font = `${as}px ${ARABIC}`;
+  while (m.measureText(e.ar).width > innerW && as > 12) { as -= 1; m.font = `${as}px ${ARABIC}`; }
+  lay.as = as; lay.arH = as * 1.45;
+
+  const rs = Math.min(w * 0.038, h * 0.062);
+  m.font = `italic 600 ${rs}px ${SERIF}`;
+  lay.rs = rs; lay.refLines = wrapLines(m, '— ' + e.ref, innerW); lay.refH = lay.refLines.length * rs * 1.35;
+
+  lay.noteLines = []; lay.noteH = 0;
+  if (e.note) {
+    const ns = rs * 0.82; m.font = `500 ${ns}px ${SANS}`;
+    lay.ns = ns; lay.noteLines = wrapLines(m, e.note, innerW); lay.noteH = lay.noteLines.length * ns * 1.35;
+  }
+
+  const gaps = (e.note ? 6 : 5) * gap;
+  const fixed = lay.badgeH + lay.titleH + lay.divH + lay.arH + lay.refH + lay.noteH + gaps;
+  const avail = h - pad * 2 - fixed;
+  const qText = `“${e.quote}”`;
+  let qs = Math.min(w * 0.052, h * 0.09), ql;
+  for (; qs >= 12; qs -= 1) {
+    m.font = `italic ${qs}px ${SERIF}`; ql = wrapLines(m, qText, innerW);
+    if (ql.length * qs * 1.34 <= avail) break;
+  }
+  lay.qs = qs; lay.qLines = ql; lay.qH = ql.length * qs * 1.34;
+
+  const totalH = fixed + lay.qH;
+  lay.y0 = pad + Math.max(0, (h - pad * 2 - totalH) / 2);
+  cardCache[key] = lay;
+  return lay;
+}
+
+function drawCard(c, idx, alpha, dy, rev = 1) {
+  if (alpha <= 0.004) return;
+  const lay = cardLayout(idx), e = HM[idx], { x, y, w, h } = L.card, u = L.u;
+  c.save(); c.globalAlpha = alpha; c.translate(x, y + dy);
+
+  c.shadowColor = 'rgba(0,0,0,0.45)'; c.shadowBlur = 30 * u; c.shadowOffsetY = 10 * u;
+  const pg = c.createLinearGradient(0, 0, 0, h);
+  pg.addColorStop(0, 'rgba(22,32,60,0.90)'); pg.addColorStop(1, 'rgba(8,13,30,0.93)');
+  c.fillStyle = pg; rr(c, 0, 0, w, h, 22 * u); c.fill();
+  c.shadowColor = 'transparent';
+  const bgd = c.createLinearGradient(0, 0, w, h);
+  bgd.addColorStop(0, 'rgba(255,230,150,0.9)'); bgd.addColorStop(0.5, 'rgba(230,195,106,0.35)'); bgd.addColorStop(1, 'rgba(255,230,150,0.8)');
+  c.strokeStyle = bgd; c.lineWidth = 2 * u; rr(c, 1, 1, w - 2, h - 2, 22 * u); c.stroke();
+
+  c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+  let y0 = lay.y0; const mid = w / 2;
+
+  c.font = `700 ${lay.bs}px ${SANS}`;
+  const bw = c.measureText(lay.badgeText).width + lay.bs * 2;
+  c.fillStyle = 'rgba(230,195,106,0.14)'; rr(c, mid - bw / 2, y0, bw, lay.badgeH, lay.badgeH / 2); c.fill();
+  c.strokeStyle = 'rgba(230,195,106,0.65)'; c.lineWidth = 1.5 * u; c.stroke();
+  c.fillStyle = '#f3d98b'; c.fillText(lay.badgeText, mid, y0 + lay.badgeH * 0.66);
+  y0 += lay.badgeH + lay.gap;
+
+  c.font = `700 ${lay.ts}px ${SERIF}`; c.fillStyle = '#ffffff';
+  lay.titleLines.forEach((ln, i) => c.fillText(ln, mid, y0 + lay.ts * (0.92 + i * 1.18)));
+  y0 += lay.titleH + lay.gap;
+
+  const dyy = y0 + lay.divH * 0.4, dw = Math.min(lay.innerW * 0.45, 260 * u);
+  const dg = c.createLinearGradient(mid - dw, 0, mid + dw, 0);
+  dg.addColorStop(0, 'rgba(230,195,106,0)'); dg.addColorStop(0.5, 'rgba(230,195,106,0.9)'); dg.addColorStop(1, 'rgba(230,195,106,0)');
+  c.strokeStyle = dg; c.lineWidth = 1.5 * u; c.beginPath(); c.moveTo(mid - dw, dyy); c.lineTo(mid + dw, dyy); c.stroke();
+  c.fillStyle = '#e6c36a'; c.beginPath(); const ds = 5 * u;
+  c.moveTo(mid, dyy - ds); c.lineTo(mid + ds, dyy); c.lineTo(mid, dyy + ds); c.lineTo(mid - ds, dyy); c.closePath(); c.fill();
+  y0 += lay.divH + lay.gap;
+
+  c.font = `${lay.as}px ${ARABIC}`; c.direction = 'rtl'; c.fillStyle = '#f3d98b';
+  c.fillText(e.ar, mid, y0 + lay.as * 1.05); c.direction = 'ltr';
+  y0 += lay.arH + lay.gap;
+
+  c.font = `italic ${lay.qs}px ${SERIF}`; c.fillStyle = '#e9edf7';
+  if (rev >= 1) {
+    lay.qLines.forEach((ln, i) => c.fillText(ln, mid, y0 + lay.qs * (1.0 + i * 1.34)));
+  } else { // word-by-word: spoken words glow gold then settle to white, upcoming words are dim
+    const nW = lay.qLines.reduce((s, ln) => s + ln.split(' ').length, 0), pos = rev * nW;
+    let wi = 0; c.textAlign = 'left';
+    lay.qLines.forEach((ln, i) => {
+      const ws = ln.split(' '), x0 = mid - c.measureText(ln).width / 2, yy = y0 + lay.qs * (1.0 + i * 1.34);
+      ws.forEach((wd, j) => {
+        const d = pos - wi++, xx = x0 + c.measureText(j ? ws.slice(0, j).join(' ') + ' ' : '').width;
+        c.globalAlpha = alpha * (0.28 + 0.72 * clamp(d / 0.8));
+        c.fillStyle = rgb(lerpArr([255, 224, 138], [233, 237, 247], clamp(d / 3)));
+        c.fillText(wd, xx, yy);
+      });
+    });
+    c.globalAlpha = alpha; c.textAlign = 'center';
+  }
+  y0 += lay.qH + lay.gap;
+
+  c.font = `italic 600 ${lay.rs}px ${SERIF}`; c.fillStyle = '#e6c36a';
+  lay.refLines.forEach((ln, i) => c.fillText(ln, mid, y0 + lay.rs * (1.0 + i * 1.35)));
+  y0 += lay.refH + lay.gap;
+
+  if (lay.noteLines.length) {
+    c.font = `500 ${lay.ns}px ${SANS}`; c.fillStyle = 'rgba(233,237,247,0.72)';
+    lay.noteLines.forEach((ln, i) => c.fillText(ln, mid, y0 + lay.ns * (1.0 + i * 1.35)));
+  }
+  c.restore();
+}
+
+function drawCrescentStar(c, x, y, r) {
+  c.save(); c.beginPath(); c.arc(x, y, r, 0, TAU); c.clip();
+  c.fillStyle = '#f3d77a'; c.beginPath(); c.rect(x - r * 2, y - r * 2, r * 4, r * 4);
+  c.arc(x + r * 0.42, y - r * 0.12, r * 0.82, 0, TAU); c.fill('evenodd');
+  c.restore();
+  const sx = x + r * 0.78, sy = y - r * 0.1, sr = r * 0.38;
+  c.fillStyle = '#f3d77a'; c.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 5, rad = i % 2 ? sr * 0.42 : sr;
+    const px = sx + Math.cos(a) * rad, py = sy + Math.sin(a) * rad;
+    if (i) c.lineTo(px, py); else c.moveTo(px, py);
+  }
+  c.closePath(); c.fill();
+}
+function drawBrand(c) {
+  const name = (state.brand || '').trim().toUpperCase();
+  if (!name) return;
+  const { W, brandY, brandSize: fs, u } = L;
+  c.save(); c.textBaseline = 'middle';
+  c.font = `700 ${fs}px ${SANS}`;
+  const chars = [...name], widths = chars.map(ch => c.measureText(ch).width), sp = fs * 0.18;
+  const tw = widths.reduce((a, b) => a + b, 0) + sp * (chars.length - 1);
+  const ph = fs * 2.1, ic = fs * 1.5, padX = fs * 1.1, pw = ic + fs * 0.6 + tw + padX * 2;
+  const x0 = W / 2 - pw / 2, y0 = brandY - ph / 2;
+  c.shadowColor = 'rgba(0,0,0,0.35)'; c.shadowBlur = 10 * u; c.shadowOffsetY = 3 * u;
+  const pg = c.createLinearGradient(0, y0, 0, y0 + ph);
+  pg.addColorStop(0, 'rgba(22,32,60,0.92)'); pg.addColorStop(1, 'rgba(8,13,30,0.94)');
+  c.fillStyle = pg; rr(c, x0, y0, pw, ph, ph / 2); c.fill(); c.shadowColor = 'transparent';
+  const bg = c.createLinearGradient(x0, 0, x0 + pw, 0);
+  bg.addColorStop(0, '#ffe9a0'); bg.addColorStop(0.5, '#c9992c'); bg.addColorStop(1, '#ffe9a0');
+  c.strokeStyle = bg; c.lineWidth = 1.8 * u; c.stroke();
+  drawCrescentStar(c, x0 + padX + ic * 0.4, brandY, ic * 0.42);
+  const tg = c.createLinearGradient(0, y0, 0, y0 + ph);
+  tg.addColorStop(0, '#fff3b8'); tg.addColorStop(1, '#d9a93a');
+  c.fillStyle = tg; c.textAlign = 'left';
+  let x = x0 + padX + ic + fs * 0.6;
+  chars.forEach((ch, i) => { c.fillText(ch, x, brandY + fs * 0.04); x += widths[i] + sp; });
+  c.restore();
+}
+
+function drawTitle(c) {
+  const { W, titleY, titleSize, u } = L;
+  c.save(); c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.font = `600 ${titleSize}px ${SERIF}`;
+  const txt = 'Sunnah Through the Hijri Year', tw = c.measureText(txt).width;
+  c.shadowColor = 'rgba(0,0,0,0.5)'; c.shadowBlur = 8 * u; c.shadowOffsetY = 2 * u;
+  c.fillStyle = '#faf2dc'; c.fillText(txt, W / 2, titleY);
+  c.shadowColor = 'transparent';
+  let ds = L.dateSize; c.font = `500 ${ds}px ${SERIF}`;
+  const label = dateLabel();
+  while (c.measureText(label).width > W * 0.92 && ds > 9) { ds -= 0.5; c.font = `500 ${ds}px ${SERIF}`; }
+  c.globalAlpha = 0.95; c.fillStyle = '#f3e7c4'; c.fillText(label, W / 2, L.dateY); c.globalAlpha = 1;
+  const gp = 22 * u, ln = Math.min(W * 0.08, 120 * u);
+  for (const s of [-1, 1]) {
+    const x0 = W / 2 + s * (tw / 2 + gp), x1 = x0 + s * ln;
+    const g = c.createLinearGradient(x0, 0, x1, 0);
+    g.addColorStop(0, 'rgba(230,175,60,0.95)'); g.addColorStop(1, 'rgba(230,175,60,0)');
+    c.strokeStyle = g; c.lineWidth = 2 * u; c.beginPath(); c.moveTo(x0, titleY); c.lineTo(x1, titleY); c.stroke();
+    c.fillStyle = '#e6b43c'; c.beginPath(); const d = 5 * u;
+    c.moveTo(x0, titleY - d); c.lineTo(x0 - s * d, titleY); c.lineTo(x0, titleY + d); c.lineTo(x0 + s * d, titleY); c.closePath(); c.fill();
+  }
+  c.restore();
+}
+
+function drawFootnote(c) {
+  const lines = ['Meanings paraphrased · verify wording in the cited collections', 'Dashed ring = today · ● sacred month · month start depends on moon sighting'];
+  let fs = L.small * 0.9;
+  c.save(); c.font = `500 ${fs}px ${SANS}`;
+  const widest = () => Math.max(...lines.map(t => c.measureText(t).width));
+  while (widest() > L.bar.w && fs > 9) { fs -= 0.5; c.font = `500 ${fs}px ${SANS}`; }
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = 'rgba(243,236,214,0.85)';
+  const lh = fs * 1.3, y0 = L.footY - (lines.length - 1) * lh / 2;
+  lines.forEach((t, i) => c.fillText(t, L.W / 2, y0 + i * lh));
+  c.restore();
+}
+
+function drawProgress(c, p, k) {
+  const b = L.bar, u = L.u;
+  c.save();
+  c.fillStyle = 'rgba(255,255,255,0.16)'; rr(c, b.x, b.y, b.w, b.h, b.h / 2); c.fill();
+  const fw = Math.max(b.h, b.w * p);
+  const g = c.createLinearGradient(b.x, 0, b.x + b.w, 0);
+  g.addColorStop(0, '#b8860b'); g.addColorStop(1, '#ffe08a');
+  c.fillStyle = g; rr(c, b.x, b.y, fw, b.h, b.h / 2); c.fill();
+  for (let i = 0; i < COUNT; i++) {
+    const px = b.x + b.w * i / COUNT, reached = p >= i / COUNT - 1e-6;
+    c.fillStyle = reached ? '#fff1b8' : 'rgba(255,255,255,0.45)';
+    c.beginPath(); c.arc(px + b.h / 2, b.y + b.h / 2, b.h * 0.55, 0, TAU); c.fill();
+  }
+  c.shadowColor = 'rgba(0,0,0,0.4)'; c.shadowBlur = 6 * u;
+  c.fillStyle = '#fff6d0'; c.beginPath(); c.arc(b.x + b.w * p, b.y + b.h / 2, b.h * 1.25, 0, TAU); c.fill();
+  c.shadowColor = 'transparent';
+  c.font = `600 ${L.small}px ${SANS}`; c.fillStyle = '#f3ecd6'; c.textBaseline = 'bottom';
+  const ly = b.y - b.h * 2.2;
+  c.textAlign = 'left';   c.fillText('Muharram', b.x, ly);
+  c.textAlign = 'right';  c.fillText('Dhul Hijjah', b.x + b.w, ly);
+  c.textAlign = 'center'; c.fillText(`Month ${k + 1} of ${COUNT}`, b.x + b.w / 2, ly);
+  c.restore();
+}
+
+// ---- Hook intro: dark veil + big gold line that fades away while the scene zooms out
+function drawIntro(c, q) {
+  const { W, H, u } = L;
+  const veil = 0.88 * (1 - smooth((q - 0.6) / 0.4));
+  if (veil > 0.003) { c.fillStyle = `rgba(5,9,22,${veil.toFixed(3)})`; c.fillRect(0, 0, W, H); }
+  const text = (state.hook || '').trim();
+  const ta = smooth(q / 0.16) * (1 - smooth((q - 0.74) / 0.26));
+  if (!text || ta <= 0.003) return;
+  const fs = Math.min(W * 0.07, H * 0.08), lh = fs * 1.22;
+  mctx.font = `700 ${fs}px ${SERIF}`;
+  const lines = wrapLines(mctx, text, W * 0.8), th = lines.length * lh;
+  const sc = 0.9 + 0.1 * easeOutBack(clamp(q / 0.3));
+  c.save(); c.globalAlpha = ta; c.translate(W / 2, H * (W > H ? 0.46 : 0.40)); c.scale(sc, sc);
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${fs}px ${SERIF}`;
+  c.shadowColor = 'rgba(0,0,0,0.6)'; c.shadowBlur = 16 * u;
+  const g = c.createLinearGradient(0, -th / 2, 0, th / 2);
+  g.addColorStop(0, '#fff3b8'); g.addColorStop(1, '#d9a93a'); c.fillStyle = g;
+  lines.forEach((ln, i) => c.fillText(ln, 0, -th / 2 + lh * (i + 0.5)));
+  c.shadowColor = 'transparent';
+  const dy = th / 2 + fs * 0.5, dw = Math.min(W * 0.18, 150 * u);
+  const lg = c.createLinearGradient(-dw, 0, dw, 0);
+  lg.addColorStop(0, 'rgba(230,195,106,0)'); lg.addColorStop(0.5, 'rgba(230,195,106,0.95)'); lg.addColorStop(1, 'rgba(230,195,106,0)');
+  c.strokeStyle = lg; c.lineWidth = 2 * u; c.beginPath(); c.moveTo(-dw, dy); c.lineTo(dw, dy); c.stroke();
+  c.fillStyle = '#e6c36a'; c.beginPath(); const d = 6 * u;
+  c.moveTo(0, dy - d); c.lineTo(d, dy); c.lineTo(0, dy + d); c.lineTo(-d, dy); c.closePath(); c.fill();
+  c.font = `600 ${fs * 0.36}px ${SANS}`; c.fillStyle = 'rgba(233,237,247,0.92)';
+  c.fillText('12 months  ·  12 authentic Sunnahs', 0, dy + fs * 0.55);
+  c.restore();
+}
+
+/* ==========================================================================
+   Timeline view
+   ========================================================================== */
+function view(t) {
+  const S = state.S, D = total();
+  const intro = t < 0 ? clamp(-t / (introLen() || 1)) : 0;
+  const tc = Math.max(0, Math.min(t, D - 1e-6));
+  const k = Math.min(COUNT - 1, Math.floor(tc / S));
+  const u = tc - k * S;
+  const e = k > 0 ? easeInOutCubic(clamp(u / sweepDur())) : 1;
+  const H = k - (k > 0 ? (1 - e) : 0);                          // fractional month index
+  const cp = k > 0 ? easeOutCubic(clamp(u / fadeDur())) : 1;
+  const rev = clamp((u - (k > 0 ? fadeDur() : 0.2)) / (S * 0.65));
+  return { k, u, H, cp, p: clamp(t / D), intro, rev };
+}
+
+function render() {
+  const c = ctx, v = view(state.t);
+  const live = state.playing || state.recording;
+  const revVal = (opts.words && live) ? v.rev : 1;
+  let iq = (opts.intro && v.intro > 0) ? 1 - v.intro : -1;
+  if (iq >= 0 && !live) iq = 0.4;
+  if (iq >= 0) {
+    const z = 1 + 0.10 * (1 - easeOutCubic(iq));
+    c.save(); c.translate(L.W / 2, L.H / 2); c.scale(z, z); c.translate(-L.W / 2, -L.H / 2);
+  }
+  drawBackground(c, bgAt(v.H));
+  drawBrand(c);
+  drawTitle(c);
+  drawCalendar(c, v);
+  drawBurst(c, v);
+  const cardH = L.card.h;
+  if (v.k > 0 && v.cp < 1) drawCard(c, v.k - 1, 1 - v.cp, -v.cp * cardH * 0.06);
+  drawCard(c, v.k, v.cp, (1 - v.cp) * cardH * 0.06, revVal);
+  drawProgress(c, v.p, v.k);
+  drawFootnote(c);
+  if (iq >= 0) { c.restore(); drawIntro(c, iq); }
+}
+
+/* ==========================================================================
+   7. AUDIO ENGINE (synthesised; routed to speakers + the recording)
+   ========================================================================== */
+const Aud = {
+  ctx: null, master: null, dest: null, buses: {}, noise: null, voiceSrc: null,
+
+  init() {
+    if (this.ctx) return true;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    const a = this.ctx = new AC();
+    this.master = a.createGain(); this.master.gain.value = 0.9;
+    const comp = a.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 4;
+    this.master.connect(comp);
+    comp.connect(a.destination);
+    this.dest = a.createMediaStreamDestination();
+    comp.connect(this.dest);
+    for (const n of ['chime', 'drone', 'voice']) {
+      const g = a.createGain(); g.gain.value = n === 'drone' ? 0 : 1; g.connect(this.master); this.buses[n] = g;
+    }
+    const len = Math.floor(a.sampleRate * 0.05);
+    this.noise = a.createBuffer(1, len, a.sampleRate);
+    const d = this.noise.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    this.buildDrone();
+    return true;
+  },
+  async resume() {
+    if (!this.ctx) return;
+    this.master.gain.cancelScheduledValues(this.ctx.currentTime);
+    this.master.gain.setValueAtTime(0.9, this.ctx.currentTime);
+    if (this.ctx.state !== 'running') { try { await this.ctx.resume(); } catch (_) {} }
+  },
+  // hard stop: mute everything already scheduled (bell tails, drone), then suspend
+  silence() {
+    if (!this.ctx || state.recording) return;
+    const a = this.ctx, t = a.currentTime;
+    this.master.gain.cancelScheduledValues(t);
+    this.master.gain.setTargetAtTime(0, t, 0.02);
+    setTimeout(() => { if (!state.playing && !state.recording) a.suspend().catch(() => {}); }, 150);
+  },
+  buildDrone() {
+    const a = this.ctx, out = a.createGain(); out.gain.value = 0.5;
+    const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700; lp.Q.value = 0.7;
+    lp.connect(out); out.connect(this.buses.drone);
+    const lfo = a.createOscillator(); lfo.frequency.value = 0.05;
+    const lg = a.createGain(); lg.gain.value = 250; lfo.connect(lg); lg.connect(lp.frequency); lfo.start();
+    const lfo2 = a.createOscillator(); lfo2.frequency.value = 0.07;
+    const lg2 = a.createGain(); lg2.gain.value = 0.15; lfo2.connect(lg2); lg2.connect(out.gain); lfo2.start();
+    [[73.42, 'sine', 0.5, 0], [110, 'triangle', 0.35, -6], [110, 'triangle', 0.3, 7],
+     [146.83, 'sawtooth', 0.07, -5], [146.83, 'sawtooth', 0.07, 6],
+     [220, 'sawtooth', 0.05, -8], [220, 'sawtooth', 0.05, 8], [293.66, 'sine', 0.12, 0]].forEach(([f, type, gain, det]) => {
+      const o = a.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = det;
+      const g = a.createGain(); g.gain.value = gain; o.connect(g); g.connect(lp); o.start();
+    });
+  },
+  setDrone() {
+    if (!this.ctx) return;
+    const target = (opts.drone && state.playing) ? 0.28 : 0;
+    this.buses.drone.gain.setTargetAtTime(target, this.ctx.currentTime, 0.4);
+  },
+  chime() {
+    if (!this.ctx || !opts.chime) return;
+    this.bell(659.25, 0, 1); this.bell(523.25, 0.55, 0.85);
+  },
+  bell(f, delay, amp) {
+    const a = this.ctx, t0 = a.currentTime + delay;
+    [[1, 1, 3.2], [2.01, 0.5, 2.4], [2.76, 0.35, 1.7], [4.07, 0.2, 1.1], [5.43, 0.1, 0.7], [0.5, 0.25, 3.5]].forEach(([r, k, d]) => {
+      const o = a.createOscillator(); o.type = 'sine'; o.frequency.value = f * r;
+      const g = a.createGain(); g.gain.setValueAtTime(0, t0);
+      g.gain.linearRampToValueAtTime(0.22 * amp * k, t0 + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+      o.connect(g); g.connect(this.buses.chime); o.start(t0); o.stop(t0 + d + 0.05);
+    });
+  },
+  whoosh() { // airy sweep as the moon travels to the next month
+    if (!this.ctx || !opts.chime || !opts.fx) return;
+    const a = this.ctx, t = a.currentTime;
+    const src = a.createBufferSource(); src.buffer = this.noise; src.loop = true;
+    const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.2;
+    bp.frequency.setValueAtTime(300, t); bp.frequency.exponentialRampToValueAtTime(3600, t + 0.55);
+    const g = a.createGain(); g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.35, t + 0.25); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+    src.connect(bp); bp.connect(g); g.connect(this.buses.chime); src.start(t); src.stop(t + 0.75);
+  },
+  playVoice(buf, rate) {
+    if (!this.ctx) return;
+    this.stopVoice();
+    const s = this.ctx.createBufferSource(); s.buffer = buf; s.playbackRate.value = rate;
+    s.connect(this.buses.voice); s.start(); this.voiceSrc = s;
+  },
+  stopVoice() { if (this.voiceSrc) { try { this.voiceSrc.stop(); } catch (_) {} this.voiceSrc = null; } }
+};
+
+/* ---- Voice narration: browser speechSynthesis, or optional Gemini TTS ---- */
+const voiceCache = new Map();
+function stopNarration() { Aud.stopVoice(); if ('speechSynthesis' in window) speechSynthesis.cancel(); }
+function pickVoice() {
+  const vs = ('speechSynthesis' in window) ? speechSynthesis.getVoices() : [];
+  return vs.find(v => /en[-_](GB|US)/i.test(v.lang) && /natural|google|online/i.test(v.name)) || vs.find(v => /^en/i.test(v.lang)) || null;
+}
+function browserSpeak(text, rate) {
+  if (!('speechSynthesis' in window)) { setStatus('Voice narration is not supported in this browser.'); return; }
+  const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.rate = rate;
+  const v = pickVoice(); if (v) u.voice = v;
+  speechSynthesis.speak(u);
+}
+async function geminiFetch(text, key) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_TTS_MODEL}:generateContent?key=${encodeURIComponent(key)}`;
+  const body = { contents: [{ parts: [{ text: 'Read this calmly and warmly: ' + text }] }],
+    generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } } };
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const j = await res.json();
+  const part = (j.candidates?.[0]?.content?.parts || []).find(p => p.inlineData);
+  if (!part) throw new Error('no audio returned');
+  const bin = atob(part.inlineData.data), n = bin.length >> 1, f = new Float32Array(n);
+  for (let i = 0; i < n; i++) { let s = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (s & 0x8000) s -= 0x10000; f[i] = s / 32768; }
+  const buf = Aud.ctx.createBuffer(1, n, 24000); buf.copyToChannel(f, 0); return buf;
+}
+const narrationText = e => `${e.en}. ${e.title}. ${e.quote} ${e.ref.replace(/·/g, 'and')}.`.replace(/ﷺ/g, 'peace be upon him');
+
+function narrate(k) {
+  stopNarration();
+  if (!opts.voice) return;
+  const e = HM[k], text = narrationText(e);
+  const words = text.split(/\s+/).length;
+  const need = words / 2.6, avail = state.S * 0.92;
+  const rate = clamp(need / avail, 1, 1.8);
+  const key = $('geminiKey').value.trim();
+  if (key && Aud.ctx) {
+    const get = i => { if (!voiceCache.has(i)) voiceCache.set(i, geminiFetch(narrationText(HM[i]), key)); return voiceCache.get(i); };
+    get(k).then(buf => {
+      if (state.lastSlot !== k || !state.playing) return;
+      Aud.playVoice(buf, clamp(rate, 1, 1.35));
+      if (k + 1 < COUNT) get(k + 1).catch(() => voiceCache.delete(k + 1));
+    }).catch(err => {
+      voiceCache.delete(k);
+      setStatus(`Gemini voice failed (${err.message}) — using the browser voice instead.`);
+      if (state.lastSlot === k && state.playing) browserSpeak(text, rate);
+    });
+  } else browserSpeak(text, rate);
+}
+
+/* ==========================================================================
+   8. TIMELINE ENGINE
+   ========================================================================== */
+function onSlotStart(k) {
+  if (k > 0) Aud.whoosh();
+  narrate(k);
+  const sel = $('selMonth'); if (document.activeElement !== sel) sel.value = String(k);
+}
+
+function advance(dt) {
+  state.t += dt;
+  const D = total(), end = D + (state.recording ? RECORD_TAIL : 0);
+  const v = view(state.t);
+  if (state.t >= 0 && v.k !== state.lastSlot) { state.lastSlot = v.k; onSlotStart(v.k); }
+  if (v.k > state.chimedSlot && v.u >= sweepDur()) { state.chimedSlot = v.k; Aud.chime(); }
+  if (state.recording) updateRecProgress((state.t + introLen()) / (end + introLen()));
+  if (state.t >= end) {
+    state.t = Math.max(D, Math.min(state.t, end));
+    state.playing = false; stopNarration(); Aud.setDrone();
+    if (state.recording) stopRecording(false);
+    Aud.silence();
+    updateUI();
+  }
+}
+
+let lastFrame = performance.now();
+function frame(now) {
+  const dt = Math.min(0.25, (now - lastFrame) / 1000); lastFrame = now;
+  anim += dt;
+  if (state.playing) advance(dt);
+  render();
+  requestAnimationFrame(frame);
+}
+
+async function play() {
+  if (state.playing) return;
+  Aud.init(); await Aud.resume();
+  if (state.t >= total()) restart(false);
+  else if (state.t === 0 && introLen()) state.t = -introLen();
+  state.playing = true; Aud.setDrone(); updateUI();
+}
+function pause() {
+  if (state.recording) return;
+  state.playing = false; stopNarration(); Aud.setDrone(); Aud.silence(); updateUI();
+}
+function restart(keepPlaying = true) {
+  state.t = -introLen(); state.lastSlot = -1; state.chimedSlot = -1;
+  stopNarration();
+  if (!keepPlaying) state.playing = false;
+  $('selMonth').value = '0';
+  updateUI();
+}
+function jumpTo(k) {
+  k = clamp(k, 0, COUNT - 1) | 0;
+  stopNarration();
+  if (state.playing) { state.t = k * state.S; state.lastSlot = k - 1; state.chimedSlot = k - 1; }
+  else { state.t = k * state.S + Math.max(sweepDur(), fadeDur()) + 0.05; state.lastSlot = k; state.chimedSlot = k; }
+  $('selMonth').value = String(k);
+}
+const currentSlot = () => view(state.t).k;
+
+function setFormat(fmt) {
+  state.fmt = fmt;
+  const f = FORMATS[fmt];
+  cv.width = f.w; cv.height = f.h;
+  L = computeLayout(fmt); cardCache = {};
+  document.querySelectorAll('#segFormat button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === fmt)));
+  updateUI();
+}
+function setInterval_(s) {
+  const ratio = s / state.S;
+  if (state.t > 0) state.t *= ratio;
+  state.S = s;
+  document.querySelectorAll('#segInterval button').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.v) === s)));
+  updateUI();
+}
+
+/* ==========================================================================
+   Recording (MediaRecorder: canvas stream + Web Audio stream)
+   ========================================================================== */
+let rec = null, chunks = [], recMime = '', recCancelled = false, lastUrl = null;
+function pickMime() {
+  const c = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4',
+             'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  return c.find(m => MediaRecorder.isTypeSupported(m)) || '';
+}
+function updateRecProgress(p) {
+  p = clamp(p);
+  $('recFill').style.width = (p * 100).toFixed(1) + '%';
+  $('recPct').textContent = Math.round(p * 100) + '%';
+}
+async function startRecording() {
+  if (state.recording) { stopRecording(true); return; }
+  if (!window.MediaRecorder || !cv.captureStream) { setStatus('This browser does not support canvas recording. Try a recent Chrome, Edge, Firefox or Safari.'); return; }
+  if (!Aud.init()) { setStatus('Web Audio is not available in this browser.'); return; }
+  await Aud.resume();
+  recMime = pickMime(); recCancelled = false; chunks = [];
+  const stream = new MediaStream([...cv.captureStream(30).getVideoTracks(), ...Aud.dest.stream.getAudioTracks()]);
+  try {
+    rec = new MediaRecorder(stream, Object.assign({ videoBitsPerSecond: FORMATS[state.fmt].bitrate, audioBitsPerSecond: 128000 }, recMime ? { mimeType: recMime } : {}));
+  } catch (err) { setStatus('Could not start the recorder: ' + err.message); return; }
+  rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  rec.onstop = finishRecording;
+  state.recording = true;
+  restart(true);
+  state.playing = true; Aud.setDrone();
+  rec.start(1000);
+  updateRecProgress(0);
+  setStatus(`Recording (${(recMime.split(';')[0] || 'default format').replace('video/', '')}) — keep this tab visible until it finishes…`);
+  updateUI();
+}
+function stopRecording(cancel) {
+  if (!rec) return;
+  recCancelled = !!cancel;
+  state.recording = false;
+  if (cancel) { state.playing = false; stopNarration(); Aud.setDrone(); Aud.silence(); }
+  try { if (rec.state !== 'inactive') rec.stop(); } catch (_) {}
+  updateUI();
+}
+function finishRecording() {
+  state.recording = false;
+  if (recCancelled) { updateRecProgress(0); setStatus('Recording cancelled.'); updateUI(); return; }
+  const type = (rec && rec.mimeType) || recMime || 'video/webm';
+  const ext = /mp4/i.test(type) ? 'mp4' : 'webm';
+  const blob = new Blob(chunks, { type });
+  if (lastUrl) URL.revokeObjectURL(lastUrl);
+  lastUrl = URL.createObjectURL(blob);
+  const ds = `${state.hy}AH`;
+  const name = `hijri-sunnah-calendar_${ds}_${FORMATS[state.fmt].name}_${state.S}s-per-month.${ext}`;
+  const a = document.createElement('a'); a.href = lastUrl; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  updateRecProgress(1);
+  const st = $('status'); st.textContent = `Done — ${(blob.size / 1048576).toFixed(1)} MB ${ext.toUpperCase()} downloaded. `;
+  const l = document.createElement('a'); l.href = lastUrl; l.download = name; l.textContent = 'Download again'; st.appendChild(l);
+  updateUI();
+}
+
+/* ==========================================================================
+   UI wiring
+   ========================================================================== */
+function setStatus(msg) { $('status').textContent = msg; }
+
+function updateUI() {
+  const r = state.recording;
+  $('btnPlay').textContent = r ? '● Recording…' : (state.playing ? '❚❚ Pause' : '▶ Play');
+  $('btnPlay').disabled = r;
+  $('btnRestart').disabled = r;
+  $('selMonth').disabled = r;
+  $('yearIn').disabled = r;
+  $('brandIn').disabled = r;
+  ['optIntro', 'optWords', 'optFx', 'hookIn'].forEach(id => { $(id).disabled = r; });
+  document.querySelectorAll('#segInterval button, #segFormat button, #segBrand button').forEach(b => b.disabled = r);
+  const b = $('btnRec'); b.textContent = r ? '■ Cancel Recording' : '● Record & Download Video'; b.classList.toggle('on', r);
+  if (!r && !$('status').textContent) setStatus(`Video length: ${fmtDur(total() + introLen())} (Muharram → Dhul Hijjah at ${state.S}s per month).`);
+}
+
+function buildMonthSelect() {
+  const sel = $('selMonth');
+  HM.forEach((e, i) => { const o = document.createElement('option'); o.value = String(i); o.textContent = `${e.i}. ${e.en} — ${e.tag}`; sel.appendChild(o); });
+}
+
+function wire() {
+  $('btnPlay').addEventListener('click', () => state.playing ? pause() : play());
+  $('btnRestart').addEventListener('click', () => { restart(true); if (state.playing) Aud.init(); });
+  $('selMonth').addEventListener('change', e => jumpTo(Number(e.target.value)));
+  $('segInterval').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) { setInterval_(Number(b.dataset.v)); setStatus(''); updateUI(); } });
+  $('segBrand').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    state.brandPos = b.dataset.v;
+    document.querySelectorAll('#segBrand button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    L = computeLayout(state.fmt); cardCache = {};
+  });
+  $('segFormat').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) setFormat(b.dataset.v); });
+  $('optChime').addEventListener('change', e => opts.chime = e.target.checked);
+  $('optDrone').addEventListener('change', e => { opts.drone = e.target.checked; Aud.setDrone(); });
+  $('optVoice').addEventListener('change', e => {
+    opts.voice = e.target.checked;
+    if (opts.voice) { Aud.init(); if (state.playing) narrate(currentSlot()); } else stopNarration();
+  });
+  $('geminiKey').addEventListener('input', () => voiceCache.clear());
+  $('optIntro').addEventListener('change', e => { opts.intro = e.target.checked; setStatus(''); updateUI(); });
+  $('optWords').addEventListener('change', e => { opts.words = e.target.checked; });
+  $('optFx').addEventListener('change', e => { opts.fx = e.target.checked; });
+  $('hookIn').addEventListener('input', e => { state.hook = e.target.value; });
+  $('btnRec').addEventListener('click', startRecording);
+  $('brandIn').addEventListener('input', e => { state.brand = e.target.value; });
+  $('yearIn').addEventListener('change', e => { state.hy = +e.target.value; buildMonthCal(); setStatus(''); });
+
+  document.addEventListener('keydown', e => {
+    const tag = (e.target.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'select' || tag === 'textarea' || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (state.recording) return;
+    if (e.code === 'Space') { e.preventDefault(); state.playing ? pause() : play(); }
+    else if (e.key === 'r' || e.key === 'R') restart(true);
+    else if (e.key === 'ArrowRight') jumpTo(currentSlot() + 1);
+    else if (e.key === 'ArrowLeft') jumpTo(currentSlot() - 1);
+  });
+  // leaving/closing the page: stop all sound immediately
+  const killSound = () => {
+    state.playing = false; stopNarration();
+    if (Aud.ctx && !state.recording) { try { Aud.master.gain.value = 0; Aud.ctx.suspend(); } catch (_) {} }
+    updateUI();
+  };
+  window.addEventListener('pagehide', killSound);
+  window.addEventListener('beforeunload', killSound);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && !state.recording && state.playing) pause();
+    if (document.hidden && state.recording) setStatus('Tab is hidden — the browser throttles drawing, so recording will stall. Bring this tab back to the front.');
+  });
+}
+
+function buildYearSelect() {
+  const sel = $('yearIn'), lo = Math.min(1445, state.hy), hi = Math.max(1475, state.hy);
+  for (let y = lo; y <= hi; y++) { const o = document.createElement('option'); o.value = String(y); o.textContent = `${y} AH`; sel.appendChild(o); }
+  sel.value = String(state.hy);
+}
+
+/* ---- boot ---- */
+{ const n = new Date(); state.hijri = hijriOf(n.getFullYear(), n.getMonth() + 1, n.getDate()); if (state.hijri) state.hy = state.hijri.y; }
+buildMonthCal();
+buildYearSelect();
+buildMonthSelect();
+wire();
+setFormat('16:9');
+requestAnimationFrame(t => { lastFrame = t; requestAnimationFrame(frame); });
+})();
+</script>
+<a id="kyu-home" href="../index.html" aria-label="Know Your Ummah home" style="display:none"><img src="../assets/logo.png" alt="" width="36" height="36"></a>
+<style>
+html{-webkit-text-size-adjust:100%}
+button,select,summary,label{touch-action:manipulation}
+@media (max-width:820px){input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),select,textarea{font-size:16px!important}}
+@media (display-mode: standalone){#kyu-home{display:block!important;position:fixed;left:max(10px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));z-index:2147483000;width:38px;height:38px;border-radius:50%;overflow:hidden;border:1.5px solid #e6bf5a;box-shadow:0 2px 10px #0009;opacity:.85}#kyu-home img{display:block;width:100%;height:100%}}
+</style>
+</body>
+</html>

@@ -1,0 +1,1159 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hadith Video Generator with Guaranteed Sound</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Cinzel:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        .font-arabic { font-family: 'Amiri', serif; }
+        .font-cinzel { font-family: 'Cinzel', serif; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+        select, input[type=password], input[type=text] { color-scheme: dark; }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col antialiased">
+
+    <!-- Header -->
+    <header class="border-b border-slate-800 bg-slate-900/60 backdrop-blur sticky top-0 z-30 px-6 py-4 flex items-center justify-between">
+        <div class="flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 font-bold text-lg">✨</div>
+            <div>
+                <h1 class="font-cinzel text-lg font-bold tracking-wide text-amber-200">NoorAnimation Studio</h1>
+                <p class="text-xs text-slate-400">Hadith Video & Voice Generator</p>
+            </div>
+        </div>
+        <span id="engine-badge" class="px-3 py-1 text-xs rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center space-x-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span id="engine-badge-text">Gemini voice</span>
+        </span>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Left Column: Canvas Preview & Download -->
+        <section class="lg:col-span-7 flex flex-col items-center space-y-4">
+
+            <div id="stage" class="relative w-full max-w-[540px] bg-slate-900 rounded-2xl overflow-hidden border border-slate-800 shadow-2xl flex items-center justify-center group" style="aspect-ratio:1/1">
+                <canvas id="animCanvas" width="1080" height="1080" class="w-full h-full object-contain cursor-pointer"></canvas>
+
+                <div id="play-overlay" class="absolute inset-0 bg-slate-950/40 flex items-center justify-center transition-opacity opacity-0 group-hover:opacity-100 cursor-pointer">
+                    <button id="center-play-btn" class="w-16 h-16 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center shadow-lg hover:scale-105 transition transform">
+                        <svg class="w-8 h-8 translate-x-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                    </button>
+                </div>
+
+            </div>
+
+            <!-- Control Bar -->
+            <div class="w-full max-w-[540px] bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-lg">
+                <div class="flex items-center space-x-3 w-full sm:w-auto">
+                    <button id="preview-btn" class="flex-1 sm:flex-none px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium rounded-xl border border-slate-700 transition flex items-center justify-center space-x-2">
+                        <svg id="preview-icon" class="w-4 h-4 text-amber-400" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                        <span id="preview-text">Play Animation & Sound</span>
+                    </button>
+                    <button id="mute-btn" title="Mute/Unmute speakers (the recording is not affected)" class="p-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl border border-slate-700 transition">
+                        <svg id="speaker-icon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/></svg>
+                    </button>
+                </div>
+
+                <button id="record-btn" class="w-full sm:w-auto px-6 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold text-sm rounded-xl shadow-lg shadow-amber-500/20 transition flex items-center justify-center space-x-2 disabled:opacity-60">
+                    <span class="w-3 h-3 rounded-full bg-red-600 animate-pulse"></span>
+                    <span id="record-btn-text">Record & Download Video</span>
+                </button>
+            </div>
+
+            <div id="voice-status" class="w-full max-w-[540px] bg-slate-900 border border-slate-800 rounded-xl p-3 text-xs text-slate-300 leading-relaxed">
+                Choose a voice source on the right, then press Record. No screen-share dialog is needed.
+            </div>
+
+            <div id="recording-status" class="hidden w-full max-w-[540px] bg-red-950/40 border border-red-500/30 rounded-xl p-3 flex items-center justify-between text-xs text-red-300">
+                <div class="flex items-center space-x-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></span>
+                    <span>Recording video and voice narration...</span>
+                </div>
+                <span id="rec-timer" class="font-mono font-bold">00:00</span>
+            </div>
+        </section>
+
+        <!-- Right Column: Settings & Hadiths -->
+        <section class="lg:col-span-5 space-y-5">
+
+            <div id="tabbar" role="tablist" class="sticky top-20 z-20 grid grid-cols-4 gap-1 p-1 bg-slate-900 border border-slate-800 rounded-2xl shadow-lg">
+                <button type="button" role="tab" data-t="h" class="tab-btn px-2 py-2 text-xs font-semibold rounded-xl transition">Hadith</button>
+                <button type="button" role="tab" data-t="v" class="tab-btn px-2 py-2 text-xs font-semibold rounded-xl transition">Video</button>
+                <button type="button" role="tab" data-t="a" class="tab-btn px-2 py-2 text-xs font-semibold rounded-xl transition">Voice</button>
+                <button type="button" role="tab" data-t="b" class="tab-btn px-2 py-2 text-xs font-semibold rounded-xl transition">Brand</button>
+            </div>
+            <div id="pane-v" class="space-y-5" hidden>
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg space-y-4">
+                <h2 class="text-xs font-semibold text-amber-400 tracking-widest uppercase font-cinzel">Video Size & Format</h2>
+                <div id="format-list" class="grid grid-cols-2 gap-2"></div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">File type</label>
+                    <select id="file-format" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
+                        <option value="auto">Automatic (MP4 if your browser supports it)</option>
+                        <option value="mp4">MP4 (best for TikTok, Instagram, Facebook)</option>
+                        <option value="webm">WebM (YouTube accepts it)</option>
+                    </select>
+                    <p id="format-hint" class="text-[11px] text-slate-500 mt-1"></p>
+                </div>
+            </div>
+
+            </div>
+            <div id="pane-b" class="space-y-5" hidden>
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg space-y-4">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xs font-semibold text-amber-400 tracking-widest uppercase font-cinzel">Page Name & Logo</h2>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="brand-show" checked class="sr-only peer">
+                        <div class="w-11 h-6 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+                    </label>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Page name</label>
+                    <input type="text" id="brand-name" placeholder="Your page name" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-amber-500 transition">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Logo (png, jpg, webp; a transparent png looks best)</label>
+                    <div class="flex items-center gap-2">
+                        <input type="file" id="brand-logo" accept="image/*" class="block flex-1 min-w-0 text-xs text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-amber-500 file:text-slate-950 file:font-semibold">
+                        <button id="brand-logo-clear" type="button" class="px-3 py-2 text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-slate-300">Remove</button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Position</label>
+                        <select id="brand-pos" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
+                            <option value="top">Top</option>
+                            <option value="bottom">Bottom</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Logo shape</label>
+                        <select id="brand-shape" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
+                            <option value="circle">Circle</option>
+                            <option value="rounded">Rounded square</option>
+                            <option value="original">Original shape</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Size</label>
+                    <input type="range" id="brand-size" min="0.6" max="1.6" step="0.1" value="1" class="w-full accent-amber-500 cursor-pointer">
+                </div>
+                <p class="text-[11px] text-slate-500">Saved in this browser. On TikTok, Reels and Shorts, "Top" is safer because the bottom is covered by buttons and captions.</p>
+            </div>
+
+            </div>
+            <div id="pane-h" class="space-y-5">
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg space-y-4">
+                <h2 class="text-xs font-semibold text-amber-400 tracking-widest uppercase font-cinzel">Hadith Generator</h2>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Topic (optional)</label>
+                    <input type="text" id="gen-topic" placeholder="e.g. kindness, patience, parents, honesty" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-amber-500 transition">
+                    <div id="topic-chips" class="flex flex-wrap gap-1.5 mt-2"></div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <button id="gen-library-btn" class="py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl border border-slate-700 transition">
+                        Random from library
+                    </button>
+                    <button id="gen-ai-btn" class="py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 text-xs font-bold rounded-xl transition disabled:opacity-60">
+                        Generate with Gemini
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="col-span-2">
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Gemini API key (used for hadith and voice)</label>
+                        <input type="password" id="gemini-key" autocomplete="off" placeholder="Paste your key from aistudio.google.com" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500 transition">
+                    </div>
+                    <div class="col-span-2">
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Text model</label>
+                        <input type="text" id="gemini-text-model" value="gemini-flash-latest" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500 transition">
+                    </div>
+                </div>
+                <p class="text-[11px] text-slate-500">The key stays in this browser and is sent only to Google.</p>
+
+                <div id="gen-note" class="hidden rounded-xl border border-amber-500/30 bg-amber-950/20 p-3 text-[11px] leading-relaxed text-amber-200/90"></div>
+            </div>
+
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg">
+                <h2 class="text-xs font-semibold text-amber-400 tracking-widest uppercase mb-3 font-cinzel">Quick Hadith Library</h2>
+                <div class="grid grid-cols-1 gap-2 max-h-72 overflow-y-auto pr-1" id="hadith-presets"></div>
+            </div>
+
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg space-y-4">
+                <h2 class="text-xs font-semibold text-amber-400 tracking-widest uppercase font-cinzel">Hadith Content Editor</h2>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Arabic Text (spoken first)</label>
+                    <textarea id="input-arabic" rows="2" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-right font-arabic text-lg text-amber-100 focus:outline-none focus:border-amber-500 transition">خَيْرُكُمْ خَيْرُكُمْ لِأَهْلِهِ وَأَنَا خَيْرُكُمْ لِأَهْلِي</textarea>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">English Translation (spoken second)</label>
+                    <textarea id="input-english" rows="2" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm text-slate-200 focus:outline-none focus:border-amber-500 transition">"The best of you are those who are best to their families, and I am the best of you to my family."</textarea>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Reference</label>
+                    <input type="text" id="input-ref" value="Sunan al-Tirmidhi 3895" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-amber-300/80 font-cinzel focus:outline-none focus:border-amber-500 transition">
+                </div>
+
+                <button id="apply-text-btn" class="w-full py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl border border-slate-700 transition">
+                    Update Animation & Voice Text
+                </button>
+            </div>
+
+            </div>
+            <div id="pane-a" class="space-y-5" hidden>
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg space-y-4">
+                <h2 class="text-xs font-semibold text-amber-400 tracking-widest uppercase font-cinzel">Voice Narration</h2>
+
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-sm font-medium text-slate-200">Enable voice</p>
+                        <p class="text-xs text-slate-400">Arabic first, then English</p>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="speech-toggle" checked class="sr-only peer">
+                        <div class="w-11 h-6 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+                    </label>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Voice source</label>
+                    <select id="voice-mode" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-amber-500">
+                        <option value="gemini">Gemini AI voice (needs API key, records perfectly)</option>
+                        <option value="file">Upload my own audio file (records perfectly)</option>
+                        <option value="browser">Browser voice (preview only, cannot be recorded)</option>
+                    </select>
+                </div>
+
+                <!-- Gemini panel -->
+                <div id="panel-gemini" class="space-y-3">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-400 mb-1">Voice</label>
+                            <select id="gemini-voice" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
+                                <option>Kore</option><option>Charon</option><option>Puck</option><option>Fenrir</option>
+                                <option>Aoede</option><option>Orus</option><option>Zephyr</option><option>Leda</option>
+                                <option>Sulafat</option><option>Gacrux</option><option>Algieba</option><option>Alnilam</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-400 mb-1">TTS model</label>
+                            <input type="text" id="gemini-model" value="gemini-3.8-flash-tts" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500 transition">
+                        </div>
+                    </div>
+                    <button id="prepare-btn" class="w-full py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl border border-slate-700 transition">
+                        Generate voice now
+                    </button>
+                </div>
+
+                <!-- File panel -->
+                <div id="panel-file" class="hidden space-y-2">
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Narration audio (mp3, wav, m4a, ogg)</label>
+                    <input type="file" id="audio-file" accept="audio/*" class="block w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-amber-500 file:text-slate-950 file:font-semibold">
+                    <p class="text-[11px] text-slate-500">One file covering the whole narration. The English text appears about a third of the way in.</p>
+                </div>
+
+                <!-- Browser panel -->
+                <div id="panel-browser" class="hidden space-y-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Voice speed</label>
+                        <input type="range" id="speech-rate" min="0.7" max="1.2" step="0.1" value="0.9" class="w-full accent-amber-500 cursor-pointer">
+                    </div>
+                    <p class="text-[11px] text-amber-300/80">Chrome plays this voice through the system speech engine, so it never reaches the recording. Use it only to preview timing.</p>
+                </div>
+            </div>
+
+        </div>
+        </section>
+    </main>
+
+    <script>
+        const presets = [
+            { arabic: "إِنَّمَا الأَعْمَالُ بِالنِّيَّاتِ", english: "\"Actions are judged by intentions, and every person will get what they intended.\"", ref: "Sahih al-Bukhari 1", topic: "intention sincerity" },
+            { arabic: "خَيْرُكُمْ خَيْرُكُمْ لِأَهْلِهِ وَأَنَا خَيْرُكُمْ لِأَهْلِي", english: "\"The best of you are those who are best to their families, and I am the best of you to my family.\"", ref: "Sunan al-Tirmidhi 3895", topic: "family kindness" },
+            { arabic: "خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ", english: "\"The best among you are those who learn the Quran and teach it.\"", ref: "Sahih al-Bukhari 5027", topic: "quran knowledge" },
+            { arabic: "مَنْ كَانَ يُؤْمِنُ بِاللَّهِ وَالْيَوْمِ الآخِرِ فَلْيَقُلْ خَيْراً أَوْ لِيَصْمُتْ", english: "\"Whoever believes in Allah and the Last Day should speak what is good or remain silent.\"", ref: "Sahih al-Bukhari 6018", topic: "speech good words" },
+            { arabic: "لَا يُؤْمِنُ أَحَدُكُمْ حَتَّى يُحِبَّ لِأَخِيهِ مَا يُحِبُّ لِنَفْسِهِ", english: "\"None of you truly believes until he loves for his brother what he loves for himself.\"", ref: "Sahih al-Bukhari 13", topic: "brotherhood love kindness" },
+            { arabic: "الْمُسْلِمُ مَنْ سَلِمَ الْمُسْلِمُونَ مِنْ لِسَانِهِ وَيَدِهِ", english: "\"A Muslim is the one from whose tongue and hand the Muslims are safe.\"", ref: "Sahih al-Bukhari 10", topic: "character speech safety" },
+            { arabic: "تَبَسُّمُكَ فِي وَجْهِ أَخِيكَ لَكَ صَدَقَةٌ", english: "\"Your smile in the face of your brother is charity for you.\"", ref: "Jami at-Tirmidhi 1956", topic: "smile charity kindness" },
+            { arabic: "الرَّاحِمُونَ يَرْحَمُهُمُ الرَّحْمَنُ ارْحَمُوا مَنْ فِي الْأَرْضِ يَرْحَمْكُمْ مَنْ فِي السَّمَاءِ", english: "\"The merciful are shown mercy by the Most Merciful. Be merciful to those on earth, and the One above the heavens will be merciful to you.\"", ref: "Jami at-Tirmidhi 1924", topic: "mercy compassion" },
+            { arabic: "لَيْسَ الشَّدِيدُ بِالصُّرَعَةِ، إِنَّمَا الشَّدِيدُ الَّذِي يَمْلِكُ نَفْسَهُ عِنْدَ الْغَضَبِ", english: "\"The strong person is not the one who overcomes others in wrestling, but the one who controls himself when angry.\"", ref: "Sahih al-Bukhari 6114", topic: "anger patience self-control" },
+            { arabic: "يَسِّرُوا وَلَا تُعَسِّرُوا، وَبَشِّرُوا وَلَا تُنَفِّرُوا", english: "\"Make things easy and do not make them difficult; give glad tidings and do not drive people away.\"", ref: "Sahih al-Bukhari 69", topic: "ease gentleness teaching" },
+            { arabic: "مِنْ حُسْنِ إِسْلَامِ الْمَرْءِ تَرْكُهُ مَا لَا يَعْنِيهِ", english: "\"Part of the excellence of a person's Islam is leaving what does not concern him.\"", ref: "Jami at-Tirmidhi 2317", topic: "character focus" },
+            { arabic: "كَلِمَتَانِ خَفِيفَتَانِ عَلَى اللِّسَانِ ثَقِيلَتَانِ فِي الْمِيزَانِ حَبِيبَتَانِ إِلَى الرَّحْمَنِ: سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ", english: "\"Two words are light on the tongue, heavy on the scale, and beloved to the Most Merciful: Glory and praise be to Allah; Glory be to Allah the Magnificent.\"", ref: "Sahih al-Bukhari 6406", topic: "dhikr remembrance" }
+        ];
+
+        let activeHadith = presets[0];
+
+        const $ = id => document.getElementById(id);
+        const canvas = $('animCanvas');
+        const ctx = canvas.getContext('2d');
+        const previewBtn = $('preview-btn'), previewText = $('preview-text'), previewIcon = $('preview-icon');
+        const centerPlayBtn = $('center-play-btn'), playOverlay = $('play-overlay');
+        const muteBtn = $('mute-btn'), speakerIcon = $('speaker-icon');
+        const recordBtn = $('record-btn'), recordBtnText = $('record-btn-text');
+        const recordingStatus = $('recording-status'), recTimer = $('rec-timer');
+        const speechToggle = $('speech-toggle'), speechRate = $('speech-rate');
+        const voiceMode = $('voice-mode'), voiceStatus = $('voice-status');
+        const geminiKey = $('gemini-key'), geminiVoice = $('gemini-voice'), geminiModel = $('gemini-model');
+
+        let isPlaying = false;
+        let animationStartTime = 0;
+        let animFrameId = null;
+        let isMuted = false;
+        const speechSynth = window.speechSynthesis;
+        let englishTimeoutId = null;
+        let isRecording = false;
+        let onPlaybackEnd = null;
+
+        // ---------- Timeline (seconds). Adapts to the real narration length. ----------
+        const DEFAULT_TL = { arabicAt: 0.5, englishAt: 3.0, refAt: 5.0, total: 12 };
+        let tl = { ...DEFAULT_TL };
+
+        // ---------- Audio engine ----------
+        // Narration is decoded into AudioBuffers and played through the Web Audio API.
+        // Every sound also goes into recDest, which MediaRecorder captures. That is why
+        // the recording is guaranteed to contain the voice (speechSynthesis cannot do this).
+        let audioCtx = null, recDest = null, spkGain = null, recGain = null;
+        let activeSources = [];
+        const narr = { arabic: null, english: null, file: null, arabicStart: 0.8, englishStart: 0 };
+        const ttsCache = new Map();
+
+        function ensureCtx() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                recDest = audioCtx.createMediaStreamDestination();
+                spkGain = audioCtx.createGain();
+                recGain = audioCtx.createGain();
+                spkGain.gain.value = isMuted ? 0 : 1;
+                spkGain.connect(audioCtx.destination);
+                recGain.connect(recDest);
+            }
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            return audioCtx;
+        }
+
+        function playBuffer(buf, whenOffsetSec) {
+            const src = audioCtx.createBufferSource();
+            src.buffer = buf;
+            src.connect(spkGain);
+            src.connect(recGain);
+            src.start(audioCtx.currentTime + Math.max(0, whenOffsetSec));
+            activeSources.push(src);
+        }
+
+        function stopAllAudio() {
+            activeSources.forEach(s => { try { s.stop(); } catch (e) {} });
+            activeSources = [];
+        }
+
+        function setStatus(msg, kind) {
+            voiceStatus.textContent = msg;
+            voiceStatus.className = 'w-full max-w-[540px] rounded-xl p-3 text-xs leading-relaxed border ' +
+                (kind === 'error' ? 'bg-red-950/40 border-red-500/30 text-red-300'
+                : kind === 'ok' ? 'bg-emerald-950/30 border-emerald-500/30 text-emerald-300'
+                : 'bg-slate-900 border-slate-800 text-slate-300');
+        }
+
+        // ---------- Gemini TTS ----------
+        function b64ToBytes(b64) {
+            const bin = atob(b64);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            return bytes;
+        }
+
+        async function bytesToBuffer(bytes, mimeType) {
+            const isWav = bytes.length > 12 && String.fromCharCode(...bytes.slice(0, 4)) === 'RIFF';
+            if (isWav || (mimeType && /wav|mpeg|mp3|ogg|mp4|aac/i.test(mimeType))) {
+                return await audioCtx.decodeAudioData(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+            }
+            // Raw 16-bit little-endian mono PCM (default 24 kHz)
+            const m = /rate=(\d+)/i.exec(mimeType || '');
+            const rate = m ? parseInt(m[1], 10) : 24000;
+            const samples = Math.floor(bytes.length / 2);
+            const buf = audioCtx.createBuffer(1, samples, rate);
+            const ch = buf.getChannelData(0);
+            const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+            for (let i = 0; i < samples; i++) ch[i] = dv.getInt16(i * 2, true) / 32768;
+            return buf;
+        }
+
+        async function geminiTTS(text) {
+            const key = geminiKey.value.trim();
+            const model = geminiModel.value.trim();
+            const voice = geminiVoice.value;
+            if (!key) throw new Error('Paste your Gemini API key first.');
+            const cacheKey = [model, voice, text].join('|');
+            if (ttsCache.has(cacheKey)) return ttsCache.get(cacheKey);
+
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+            // Two accepted shapes for the voice setting; try the classic one first.
+            const voiceShapes = [
+                { prebuiltVoiceConfig: { voiceName: voice } },
+                { voice: voice }
+            ];
+            let lastErr = 'Unknown error';
+            for (const voiceConfig of voiceShapes) {
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+                    body: JSON.stringify({
+                        contents: [{ role: 'user', parts: [{ text }] }],
+                        generationConfig: {
+                            responseModalities: ['AUDIO'],
+                            speechConfig: { voiceConfig }
+                        }
+                    })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    lastErr = (data.error && data.error.message) || ('HTTP ' + res.status);
+                    if (res.status === 400) continue;      // maybe wrong voice shape: try the next one
+                    throw new Error(lastErr);
+                }
+                const parts = (((data.candidates || [])[0] || {}).content || {}).parts || [];
+                const inline = parts.map(p => p.inlineData || p.inline_data).find(Boolean);
+                if (!inline || !inline.data) throw new Error('Gemini returned no audio. Check the model name.');
+                const buf = await bytesToBuffer(b64ToBytes(inline.data), inline.mimeType || inline.mime_type);
+                ttsCache.set(cacheKey, buf);
+                return buf;
+            }
+            throw new Error(lastErr);
+        }
+
+        const speakable = s => s.replace(/["“”]/g, '').trim();
+
+        function computeTimeline() {
+            const mode = voiceMode.value;
+            if (!speechToggle.checked) { tl = { ...DEFAULT_TL }; return; }
+            if (mode === 'gemini' && narr.arabic && narr.english) {
+                const aStart = 0.8;
+                const eAt = aStart + narr.arabic.duration + 0.8;
+                const refAt = eAt + 1.5;
+                tl = {
+                    arabicAt: 0.5,
+                    englishAt: eAt - 0.3,
+                    refAt: refAt,
+                    total: Math.max(refAt + 2.5, eAt + narr.english.duration + 1.5)
+                };
+                narr.arabicStart = aStart;
+                narr.englishStart = eAt;
+            } else if (mode === 'file' && narr.file) {
+                const d = narr.file.duration;
+                tl = { arabicAt: 0.5, englishAt: Math.max(2, d * 0.35), refAt: Math.max(3.5, d * 0.65), total: d + 1.5 };
+            } else {
+                tl = { ...DEFAULT_TL };
+            }
+        }
+
+        // Make sure everything needed for the chosen voice source is decoded and ready.
+        async function prepareNarration() {
+            const mode = voiceMode.value;
+            if (!speechToggle.checked || mode === 'browser') { computeTimeline(); return; }
+            ensureCtx();
+            if (mode === 'gemini') {
+                setStatus('Generating Arabic voice with Gemini…');
+                narr.arabic = await geminiTTS(activeHadith.arabic.trim());
+                setStatus('Generating English voice with Gemini…');
+                narr.english = await geminiTTS(speakable(activeHadith.english));
+                computeTimeline();
+                setStatus(`Voice ready: Arabic ${narr.arabic.duration.toFixed(1)}s, English ${narr.english.duration.toFixed(1)}s. Video length ${tl.total.toFixed(1)}s.`, 'ok');
+            } else if (mode === 'file') {
+                if (!narr.file) throw new Error('Choose an audio file first.');
+                computeTimeline();
+                setStatus(`Audio file ready (${narr.file.duration.toFixed(1)}s). Video length ${tl.total.toFixed(1)}s.`, 'ok');
+            }
+        }
+
+        // ---------- UI wiring ----------
+        function refreshModeUI() {
+            const m = voiceMode.value;
+            $('panel-gemini').classList.toggle('hidden', m !== 'gemini');
+            $('panel-file').classList.toggle('hidden', m !== 'file');
+            $('panel-browser').classList.toggle('hidden', m !== 'browser');
+            $('engine-badge-text').textContent = m === 'gemini' ? 'Gemini voice' : m === 'file' ? 'Uploaded audio' : 'Browser voice (preview)';
+            computeTimeline();
+        }
+        voiceMode.onchange = () => { refreshModeUI(); setStatus(voiceMode.value === 'browser' ? 'Browser voice can be previewed but not recorded. Pick Gemini or an audio file to record.' : 'Ready.'); };
+        speechToggle.onchange = computeTimeline;
+
+        try { const k = localStorage.getItem('noor_gemini_key'); if (k) geminiKey.value = k; } catch (e) {}
+        try { const m = localStorage.getItem('noor_gemini_model'); if (m) geminiModel.value = m; } catch (e) {}
+        geminiKey.onchange = () => { try { localStorage.setItem('noor_gemini_key', geminiKey.value.trim()); } catch (e) {} };
+        try { const tm = localStorage.getItem('noor_gemini_text_model'); if (tm) $('gemini-text-model').value = tm; } catch (e) {}
+        $('gemini-text-model').onchange = () => { try { localStorage.setItem('noor_gemini_text_model', $('gemini-text-model').value.trim()); } catch (e) {} };
+        geminiModel.onchange = () => { try { localStorage.setItem('noor_gemini_model', geminiModel.value.trim()); } catch (e) {} };
+
+        $('audio-file').onchange = async (e) => {
+            const f = e.target.files[0];
+            if (!f) return;
+            try {
+                ensureCtx();
+                narr.file = await audioCtx.decodeAudioData(await f.arrayBuffer());
+                computeTimeline();
+                setStatus(`Loaded "${f.name}" (${narr.file.duration.toFixed(1)}s). Video length ${tl.total.toFixed(1)}s.`, 'ok');
+            } catch (err) {
+                narr.file = null;
+                setStatus('Could not read that audio file. Try mp3 or wav.', 'error');
+            }
+        };
+
+        $('prepare-btn').onclick = async () => {
+            try { await prepareNarration(); } catch (err) { setStatus(err.message, 'error'); }
+        };
+
+        // Library list + shared "load this hadith" function
+        const presetsContainer = $('hadith-presets');
+        const HL = ['border-amber-500/80', 'bg-slate-900'];
+        function highlightPreset(idx) {
+            [...presetsContainer.children].forEach((b, i) => HL.forEach(c => b.classList.toggle(c, i === idx)));
+        }
+        function setHadith(p, presetIdx = -1) {
+            activeHadith = { arabic: p.arabic, english: p.english, ref: p.ref };
+            $('input-arabic').value = p.arabic;
+            $('input-english').value = p.english;
+            $('input-ref').value = p.ref;
+            highlightPreset(presetIdx);
+            resetNarrationFor();
+            restartAnimation();
+        }
+        presets.forEach((p, idx) => {
+            const btn = document.createElement('button');
+            btn.className = 'w-full text-left p-3 rounded-xl border border-slate-800 bg-slate-950/60 hover:border-amber-500/50 hover:bg-slate-900 transition flex flex-col space-y-1';
+            btn.innerHTML = `<p class="font-arabic text-sm text-amber-200 truncate" dir="rtl">${p.arabic}</p><p class="text-[11px] text-slate-400 font-cinzel">${p.ref}</p>`;
+            btn.onclick = () => { setHadith(p, idx); showNote('library', p); };
+            presetsContainer.appendChild(btn);
+        });
+        highlightPreset(0);
+
+        function resetNarrationFor() { narr.arabic = null; narr.english = null; computeTimeline(); }
+
+        $('apply-text-btn').onclick = () => {
+            activeHadith = {
+                arabic: $('input-arabic').value,
+                english: $('input-english').value,
+                ref: $('input-ref').value
+            };
+            resetNarrationFor();
+            restartAnimation();
+        };
+
+        muteBtn.onclick = () => {
+            isMuted = !isMuted;
+            if (spkGain) spkGain.gain.value = isMuted ? 0 : 1;
+            if (isMuted) {
+                speechSynth.cancel();
+                speakerIcon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>`;
+                muteBtn.classList.add('bg-red-950/40', 'border-red-500/50');
+            } else {
+                speakerIcon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>`;
+                muteBtn.classList.remove('bg-red-950/40', 'border-red-500/50');
+            }
+        };
+
+        // ---------- Hadith generator ----------
+        const TOPICS = ['Kindness', 'Patience', 'Honesty', 'Parents', 'Knowledge', 'Charity', 'Prayer', 'Good character', 'Neighbours', 'Gratitude'];
+        const topicInput = $('gen-topic');
+        TOPICS.forEach(t => {
+            const c = document.createElement('button');
+            c.type = 'button';
+            c.textContent = t;
+            c.className = 'px-2.5 py-1 text-[11px] rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition';
+            c.onclick = () => { topicInput.value = t.toLowerCase(); };
+            $('topic-chips').appendChild(c);
+        });
+
+        const genNote = $('gen-note');
+        function showNote(kind, h) {
+            genNote.classList.remove('hidden');
+            const q = encodeURIComponent((h.english || '').replace(/["“”]/g, '').split(' ').slice(0, 8).join(' '));
+            const link = `<a class="underline text-amber-300" target="_blank" rel="noopener" href="https://sunnah.com/search?q=${q}">Check it on sunnah.com</a>`;
+            genNote.innerHTML = kind === 'ai'
+                ? `<b>AI-generated. Please verify before publishing.</b> Language models can mis-quote a hadith or give a wrong number. Compare the Arabic text and the reference "${h.ref}" with the source. ${link}`
+                : `From the built-in library (${h.ref}). ${link}`;
+        }
+
+        let lastLibIdx = -1;
+        $('gen-library-btn').onclick = () => {
+            const t = topicInput.value.trim().toLowerCase();
+            let pool = presets.map((p, i) => i);
+            if (t) {
+                const words = t.split(/\s+/);
+                const hits = pool.filter(i => words.some(w => (presets[i].topic + ' ' + presets[i].english).toLowerCase().includes(w)));
+                if (hits.length) pool = hits;
+            }
+            if (pool.length > 1) pool = pool.filter(i => i !== lastLibIdx);
+            const idx = pool[Math.floor(Math.random() * pool.length)];
+            lastLibIdx = idx;
+            setHadith(presets[idx], idx);
+            presetsContainer.children[idx].scrollIntoView({ block: 'nearest' });
+            showNote('library', presets[idx]);
+        };
+
+        const recentRefs = [];
+        $('gen-ai-btn').onclick = async () => {
+            const btn = $('gen-ai-btn');
+            const key = geminiKey.value.trim();
+            if (!key) { setStatus('Paste your Gemini API key first (Hadith Generator card).', 'error'); return; }
+            const model = $('gemini-text-model').value.trim() || 'gemini-flash-latest';
+            const topic = topicInput.value.trim();
+            const prompt =
+`You are helping make a short educational video. ${topic ? `Choose one well-known authentic hadith about: ${topic}.` : 'Choose one well-known authentic hadith about good character or faith.'}
+Strict rules:
+- Only use a hadith graded sahih (or hasan) that is famous and that you are certain about, from Sahih al-Bukhari, Sahih Muslim, Sunan Abi Dawud, Jami at-Tirmidhi, Sunan an-Nasa'i, Sunan Ibn Majah or Riyad as-Salihin.
+- Keep the Arabic short (under 30 words), with full tashkeel (diacritics), matching the wording in the collection exactly.
+- The reference must be the collection name and the hadith number (for example "Sahih al-Bukhari 6018"). If you are not sure of the exact number, pick a different hadith you are sure of.
+- Do not invent or paraphrase. Do not include the chain of narrators.
+- English: a faithful, simple translation in one or two sentences, wrapped in double quotes.
+${recentRefs.length ? '- Do not choose any of these: ' + recentRefs.join('; ') : ''}
+Reply with JSON only: {"arabic": "...", "english": "...", "reference": "..."}`;
+            btn.disabled = true;
+            const old = btn.textContent;
+            btn.textContent = 'Generating…';
+            try {
+                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+                    body: JSON.stringify({
+                        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+                        generationConfig: { responseMimeType: 'application/json', temperature: 0.7 }
+                    })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error((data.error && data.error.message) || ('HTTP ' + res.status));
+                const parts = (((data.candidates || [])[0] || {}).content || {}).parts || [];
+                const raw = parts.map(p => p.text || '').join('').trim().replace(/^```(?:json)?|```$/g, '').trim();
+                const j = JSON.parse(raw);
+                const h = { arabic: String(j.arabic || '').trim(), english: String(j.english || '').trim(), ref: String(j.reference || j.ref || '').trim() };
+                if (!h.arabic || !h.english || !h.ref) throw new Error('Incomplete answer from Gemini. Try again.');
+                if (!/^[\u0600-\u06FF\s\u064B-\u0652\u0670\u06D6-\u06ED،؛؟:.,()"“”-]+$/.test(h.arabic)) throw new Error('The Arabic text looked wrong. Try again.');
+                if (!/"/.test(h.english)) h.english = '"' + h.english + '"';
+                recentRefs.push(h.ref); if (recentRefs.length > 8) recentRefs.shift();
+                setHadith(h, -1);
+                showNote('ai', h);
+                setStatus('New hadith loaded. Verify it, then press Record.', 'ok');
+            } catch (err) {
+                setStatus('Could not generate a hadith: ' + err.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = old;
+            }
+        };
+
+        // ---------- Video sizes ----------
+        // lay = vertical position (fraction of height) of Arabic, English and reference.
+        // The 9:16 layout keeps text clear of the bottom/right areas covered by TikTok, Reels and Shorts buttons.
+        const FORMATS = [
+            { id: 'youtube',  label: 'YouTube / Facebook / X',     sub: 'Landscape 16:9 · 1920×1080', w: 1920, h: 1080, lay: { ar: .36, en: .62, ref: .82 } },
+            { id: 'vertical', label: 'TikTok / Reels / Shorts',    sub: 'Vertical 9:16 · 1080×1920',  w: 1080, h: 1920, lay: { ar: .31, en: .50, ref: .64 } },
+            { id: 'portrait', label: 'Facebook / Instagram feed',  sub: 'Portrait 4:5 · 1080×1350',   w: 1080, h: 1350, lay: { ar: .35, en: .60, ref: .80 } },
+            { id: 'square',   label: 'Instagram / Facebook post',  sub: 'Square 1:1 · 1080×1080',     w: 1080, h: 1080, lay: { ar: .36, en: .62, ref: .82 } }
+        ];
+        let fmt = FORMATS[3];
+        const stage = $('stage');
+        const formatList = $('format-list');
+
+        function applyFormat(f, save = true) {
+            if (isRecording) return;
+            fmt = f;
+            canvas.width = f.w;
+            canvas.height = f.h;
+            const ratio = f.w / f.h;
+            stage.style.aspectRatio = `${f.w} / ${f.h}`;
+            stage.style.maxWidth = Math.round(Math.min(ratio > 1 ? 720 : 540, 640 * ratio)) + 'px';
+            [...formatList.children].forEach((b, i) => {
+                const on = FORMATS[i] === f;
+                b.classList.toggle('border-amber-500/80', on);
+                b.classList.toggle('bg-slate-900', on);
+            });
+            if (save) { try { localStorage.setItem('noor_format', f.id); } catch (e) {} }
+            if (!isPlaying) drawCanvas(isPlayingEnded ? tl.total : 0);
+        }
+        let isPlayingEnded = false;
+
+        FORMATS.forEach(f => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'text-left p-3 rounded-xl border border-slate-800 bg-slate-950/60 hover:border-amber-500/50 transition';
+            const ratio = f.w / f.h;
+            const bw = ratio >= 1 ? 28 : Math.round(28 * ratio), bh = ratio >= 1 ? Math.round(28 / ratio) : 28;
+            b.innerHTML = `<div class="flex items-center space-x-2.5"><div class="shrink-0 rounded-sm border border-amber-400/70 bg-amber-500/10" style="width:${bw}px;height:${bh}px"></div><div><p class="text-xs font-semibold text-slate-200 leading-tight">${f.label}</p><p class="text-[10px] text-slate-400 mt-0.5">${f.sub}</p></div></div>`;
+            b.onclick = () => applyFormat(f);
+            formatList.appendChild(b);
+        });
+
+        // Pick the best recorder format this browser really supports
+        function pickRecorderType() {
+            const want = $('file-format').value;
+            const mp4 = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2'];   // H.264 + AAC only: the plain 'video/mp4' type can hide VP9, which TikTok and Instagram often reject
+            const webm = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+            const ok = list => list.find(t => MediaRecorder.isTypeSupported(t));
+            let type = null;
+            if (want === 'mp4' || want === 'auto') type = ok(mp4);
+            if (!type) type = ok(webm) || '';
+            return { type, ext: type.startsWith('video/mp4') ? 'mp4' : 'webm', fellBack: want === 'mp4' && !type.startsWith('video/mp4') };
+        }
+        function refreshFormatHint() {
+            const p = (window.MediaRecorder ? pickRecorderType() : { ext: '?' });
+            $('format-hint').textContent = p.ext === 'mp4'
+                ? 'Your browser can save MP4 directly.'
+                : 'Your browser can only save WebM. For TikTok or Instagram, convert it to MP4 first (HandBrake, VLC or CloudConvert are free).';
+        }
+        $('file-format').onchange = refreshFormatHint;
+        refreshFormatHint();
+
+        // ---------- Page name + logo ----------
+        const brand = { show: true, name: '', pos: 'top', shape: 'circle', scale: 1, img: null, logoData: '' };
+        const bn = $('brand-name'), bShow = $('brand-show'), bPos = $('brand-pos'), bShape = $('brand-shape'), bSize = $('brand-size');
+
+        function saveBrand() {
+            try {
+                localStorage.setItem('noor_brand', JSON.stringify({
+                    show: brand.show, name: brand.name, pos: brand.pos, shape: brand.shape, scale: brand.scale
+                }));
+            } catch (e) {}
+        }
+        function saveLogo(url) {
+            try { if (url) localStorage.setItem('noor_brand_logo', url); else localStorage.removeItem('noor_brand_logo'); } catch (e) {}
+        }
+        function refreshStill() { if (!isPlaying && typeof drawCanvas === 'function') drawCanvas(isPlayingEnded ? tl.total : 0); }
+
+        function readBrandInputs() {
+            brand.show = bShow.checked; brand.name = bn.value.trim();
+            brand.pos = bPos.value; brand.shape = bShape.value; brand.scale = parseFloat(bSize.value);
+            saveBrand(); refreshStill();
+        }
+        [bn, bShow, bPos, bShape, bSize].forEach(el => { el.oninput = readBrandInputs; el.onchange = readBrandInputs; });
+
+        function setLogoFromDataURL(url) {
+            if (!url) { brand.img = null; brand.logoData = ''; return; }
+            const im = new Image();
+            im.onload = () => { brand.img = im; brand.logoData = url; refreshStill(); };
+            im.onerror = () => { brand.img = null; brand.logoData = ''; };
+            im.src = url;
+        }
+        $('brand-logo').onchange = (e) => {
+            const f = e.target.files[0];
+            if (!f) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                const im = new Image();
+                im.onload = () => {
+                    // shrink to at most 400px so it stays light and saves in the browser
+                    const k = Math.min(1, 400 / Math.max(im.width, im.height));
+                    const c = document.createElement('canvas');
+                    c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+                    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+                    const url = c.toDataURL('image/png');
+                    setLogoFromDataURL(url);
+                    saveLogo(url);
+                    setStatus('Logo added.', 'ok');
+                };
+                im.onerror = () => setStatus('Could not read that image.', 'error');
+                im.src = reader.result;
+            };
+            reader.readAsDataURL(f);
+        };
+        $('brand-logo-clear').onclick = () => { $('brand-logo').value = ''; setLogoFromDataURL(''); saveLogo(''); refreshStill(); };
+
+        try {
+            const sb = JSON.parse(localStorage.getItem('noor_brand') || 'null');
+            if (sb) { bShow.checked = sb.show !== false; bn.value = sb.name || ''; bPos.value = sb.pos || 'top'; bShape.value = sb.shape || 'circle'; bSize.value = sb.scale || 1; }
+            const sl = localStorage.getItem('noor_brand_logo');
+            if (sl) setLogoFromDataURL(sl);
+        } catch (e) {}
+        readBrandInputs();
+
+        function drawBrand(w, h, base, alpha) {
+            if (!brand.show || (!brand.name && !brand.img)) return;
+            const vertical = h > w * 1.3;
+            const bs = base * (vertical ? 1.25 : 1) * brand.scale;
+            const logoH = 104 * bs;
+            const gap = 22 * bs;
+            const y = brand.pos === 'top' ? h * (vertical ? 0.075 : 0.08) : h * (vertical ? 0.78 : 0.92);
+
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.textBaseline = 'middle';
+            ctx.textAlign = 'left';
+
+            // logo box size
+            let lw = 0, lh = 0;
+            if (brand.img) {
+                if (brand.shape === 'original') { lh = logoH; lw = logoH * brand.img.width / brand.img.height; }
+                else { lh = logoH; lw = logoH; }
+            }
+            // name (shrinks if too wide)
+            let fs = 40 * bs, tw = 0;
+            if (brand.name) {
+                const maxTotal = w * 0.88;
+                for (let i = 0; i < 12; i++) {
+                    ctx.font = `700 ${fs}px "Plus Jakarta Sans", "Amiri", sans-serif`;
+                    tw = ctx.measureText(brand.name).width;
+                    if (lw + (lw ? gap : 0) + tw <= maxTotal) break;
+                    fs *= 0.9;
+                }
+            }
+            const total = lw + (lw && tw ? gap : 0) + tw;
+            let x = (w - total) / 2;
+
+            if (brand.img) {
+                ctx.save();
+                const top = y - lh / 2;
+                if (brand.shape === 'circle') {
+                    ctx.beginPath(); ctx.arc(x + lw / 2, y, lw / 2, 0, Math.PI * 2); ctx.clip();
+                } else if (brand.shape === 'rounded') {
+                    ctx.beginPath(); ctx.roundRect(x, top, lw, lh, lw * 0.2); ctx.clip();
+                }
+                if (brand.shape === 'original') {
+                    ctx.drawImage(brand.img, x, top, lw, lh);
+                } else {
+                    // center-crop to a square
+                    const m = Math.min(brand.img.width, brand.img.height);
+                    ctx.drawImage(brand.img, (brand.img.width - m) / 2, (brand.img.height - m) / 2, m, m, x, top, lw, lh);
+                }
+                ctx.restore();
+                if (brand.shape === 'circle') {
+                    ctx.beginPath(); ctx.arc(x + lw / 2, y, lw / 2, 0, Math.PI * 2);
+                    ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 3 * bs; ctx.stroke();
+                }
+                x += lw + gap;
+            }
+            if (brand.name) {
+                ctx.font = `700 ${fs}px "Plus Jakarta Sans", "Amiri", sans-serif`;
+                ctx.fillStyle = '#fef3c7';
+                ctx.shadowColor = 'rgba(0,0,0,0.6)';
+                ctx.shadowBlur = 10 * bs;
+                ctx.fillText(brand.name, x, y);
+            }
+            ctx.restore();
+        }
+
+        // ---------- Canvas Drawing ----------
+        function drawCanvas(timeSeconds) {
+            const w = canvas.width, h = canvas.height;
+            const base = Math.min(w, h) / 1080;
+            const s = base * (h > w * 1.3 ? 1.35 : (h > w ? 1.15 : 1));      // text scale
+            const lay = fmt.lay;
+
+            const bgGrad = ctx.createRadialGradient(w/2, h/2, 50 * base, w/2, h/2, Math.max(w, h) * 0.7);
+            bgGrad.addColorStop(0, '#022c22');
+            bgGrad.addColorStop(1, '#02100d');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, w, h);
+
+            ctx.save();
+            ctx.translate(w/2, h/2);
+            ctx.rotate(timeSeconds * 0.05);
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 2 * base;
+            ctx.globalAlpha = 0.18;
+            const maxR = Math.hypot(w, h) / 2;
+            for (let r = 150 * base; r < Math.min(maxR, 450 * base * Math.max(1, Math.max(w, h) / Math.min(w, h))); r += 70 * base) {
+                ctx.beginPath();
+                ctx.arc(0, 0, r, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+            drawStarPolygon(0, 0, 8, 320 * base, 260 * base);
+            ctx.restore();
+
+            ctx.save();
+            for (let i = 0; i < 35; i++) {
+                const px = (Math.sin(i * 99 + timeSeconds * 0.3) * 0.5 + 0.5) * w;
+                const py = (Math.cos(i * 33 + timeSeconds * 0.2) * 0.5 + 0.5) * h;
+                ctx.fillStyle = '#fbbf24';
+                ctx.globalAlpha = (Math.sin(timeSeconds * 2 + i) * 0.3 + 0.4);
+                ctx.beginPath();
+                ctx.arc(px, py, 2 * base, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+
+            const t = Math.min(timeSeconds, tl.total);
+            const fade = (start) => Math.min(1, Math.max(0, (t - start) / 1.5));
+
+            ctx.save();
+            ctx.globalAlpha = fade(tl.arabicAt);
+            ctx.fillStyle = '#fbbf24';
+            ctx.font = `700 ${56 * s}px "Amiri", serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.shadowColor = '#fbbf24';
+            ctx.shadowBlur = 25 * s;
+            wrapText(ctx, activeHadith.arabic, w/2, h * lay.ar, Math.min(w * 0.84, 1100 * s), 75 * s);
+            ctx.restore();
+
+            ctx.save();
+            ctx.globalAlpha = fade(tl.englishAt);
+            ctx.fillStyle = '#ecfdf5';
+            ctx.font = `500 ${32 * s}px "Plus Jakarta Sans", sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            wrapText(ctx, activeHadith.english, w/2, h * lay.en, Math.min(w * 0.8, 1000 * s), 46 * s);
+            ctx.restore();
+
+            ctx.save();
+            ctx.globalAlpha = fade(tl.refAt);
+            ctx.fillStyle = '#34d399';
+            ctx.font = `600 ${24 * s}px "Cinzel", serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(activeHadith.ref, w/2, h * lay.ref);
+            ctx.restore();
+
+            drawBrand(w, h, base, isPlaying ? Math.min(1, timeSeconds / 0.8) : 1);
+        }
+
+        function drawStarPolygon(x, y, points, outerRadius, innerRadius) {
+            let rot = (Math.PI / 2) * 3;
+            const step = Math.PI / points;
+            ctx.beginPath();
+            ctx.moveTo(x, y - outerRadius);
+            for (let i = 0; i < points; i++) {
+                ctx.lineTo(x + Math.cos(rot) * outerRadius, y + Math.sin(rot) * outerRadius);
+                rot += step;
+                ctx.lineTo(x + Math.cos(rot) * innerRadius, y + Math.sin(rot) * innerRadius);
+                rot += step;
+            }
+            ctx.closePath();
+            ctx.stroke();
+        }
+
+        function wrapText(context, text, x, y, maxWidth, lineHeight) {
+            const words = text.split(' ');
+            let line = '', testLine = '', lines = [];
+            for (let n = 0; n < words.length; n++) {
+                testLine += words[n] + ' ';
+                if (context.measureText(testLine).width > maxWidth && n > 0) {
+                    lines.push(line);
+                    line = words[n] + ' ';
+                    testLine = words[n] + ' ';
+                } else {
+                    line = testLine;
+                }
+            }
+            lines.push(line);
+            const startY = y - (lines.length * lineHeight / 2) + (lineHeight / 2);
+            for (let k = 0; k < lines.length; k++) context.fillText(lines[k].trim(), x, startY + (k * lineHeight));
+        }
+
+        // ---------- Playback ----------
+        function setPlayUI(playing) {
+            previewText.textContent = playing ? 'Pause Animation' : 'Play Animation & Sound';
+            previewIcon.innerHTML = playing
+                ? `<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>`
+                : `<path d="M8 5v14l11-7z"/>`;
+            playOverlay.style.opacity = playing ? '0' : '1';
+        }
+
+        function animationLoop(timestamp) {
+            if (!isPlaying) return;
+            const elapsed = (performance.now() - animationStartTime) / 1000;
+            if (elapsed >= tl.total) {
+                drawCanvas(tl.total);
+                finishPlayback();
+                return;
+            }
+            drawCanvas(elapsed);
+            animFrameId = requestAnimationFrame(animationLoop);
+        }
+
+        function finishPlayback() {
+            isPlaying = false;
+            isPlayingEnded = true;
+            if (animFrameId) cancelAnimationFrame(animFrameId);
+            setPlayUI(false);
+            const cb = onPlaybackEnd;
+            onPlaybackEnd = null;
+            if (cb) cb();
+        }
+
+        function startNarrationAudio() {
+            if (!speechToggle.checked) return;
+            const mode = voiceMode.value;
+            if (mode === 'gemini' && narr.arabic && narr.english) {
+                ensureCtx();
+                playBuffer(narr.arabic, narr.arabicStart);
+                playBuffer(narr.english, narr.englishStart);
+            } else if (mode === 'file' && narr.file) {
+                ensureCtx();
+                playBuffer(narr.file, 0.5);
+            } else if (mode === 'browser' && !isMuted) {
+                speechSynth.cancel();
+                const ar = new SpeechSynthesisUtterance(activeHadith.arabic);
+                ar.lang = 'ar-SA'; ar.rate = parseFloat(speechRate.value);
+                speechSynth.speak(ar);
+                englishTimeoutId = setTimeout(() => {
+                    if (!isPlaying) return;
+                    const en = new SpeechSynthesisUtterance(speakable(activeHadith.english));
+                    en.lang = 'en-US'; en.rate = parseFloat(speechRate.value);
+                    speechSynth.speak(en);
+                }, 3800);
+            }
+        }
+
+        function beginPlayback() {
+            isPlaying = true;
+            isPlayingEnded = false;
+            animationStartTime = performance.now();
+            startNarrationAudio();
+            setPlayUI(true);
+            animFrameId = requestAnimationFrame(animationLoop);
+        }
+
+        async function startPlayback() {
+            if (isPlaying) return;
+            if (audioCtx) ensureCtx();                      // resume inside the click gesture
+            try {
+                ensureCtx();
+                await prepareNarration();
+            } catch (err) {
+                setStatus(err.message, 'error');
+                return;
+            }
+            beginPlayback();
+        }
+
+        function pausePlayback() {
+            isPlaying = false;
+            isPlayingEnded = false;
+            if (animFrameId) cancelAnimationFrame(animFrameId);
+            clearTimeout(englishTimeoutId);
+            speechSynth.cancel();
+            stopAllAudio();
+            onPlaybackEnd = null;
+            setPlayUI(false);
+        }
+
+        function restartAnimation() {
+            pausePlayback();
+            drawCanvas(0);
+        }
+
+        const togglePlay = () => { if (isPlaying) pausePlayback(); else startPlayback(); };
+        previewBtn.onclick = togglePlay;
+        centerPlayBtn.onclick = togglePlay;
+        canvas.onclick = togglePlay;
+
+        refreshModeUI();
+        try { const sf = FORMATS.find(f => f.id === localStorage.getItem('noor_format')); applyFormat(sf || FORMATS[3], false); } catch (e) { applyFormat(FORMATS[3], false); }
+
+        // ---------- Recording: canvas video + Web Audio narration ----------
+        recordBtn.onclick = async () => {
+            if (isRecording) return;
+            if (isPlaying) pausePlayback();
+
+            if (!speechToggle.checked) {
+                if (!confirm('Voice is turned off, so the video will have no sound. Record anyway?')) return;
+            } else if (voiceMode.value === 'browser') {
+                alert('The browser voice cannot be recorded. Switch "Voice source" to Gemini AI voice or Upload my own audio file.');
+                return;
+            }
+
+            ensureCtx();
+            try {
+                await prepareNarration();
+            } catch (err) {
+                setStatus(err.message, 'error');
+                return;
+            }
+
+            const canvasStream = canvas.captureStream(30);
+            const tracks = [...canvasStream.getVideoTracks()];
+            if (speechToggle.checked) tracks.push(...recDest.stream.getAudioTracks());
+            const combined = new MediaStream(tracks);
+
+            const chunks = [];
+            const pick = pickRecorderType();
+            const options = { videoBitsPerSecond: 8000000, audioBitsPerSecond: 128000 };
+            if (pick.type) options.mimeType = pick.type;
+            const recorder = new MediaRecorder(combined, options);
+            const outExt = pick.ext;
+            recorder.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+
+            let timerInterval = null;
+            recorder.onstop = () => {
+                clearInterval(timerInterval);
+                const blob = new Blob(chunks, { type: recorder.mimeType || (outExt === 'mp4' ? 'video/mp4' : 'video/webm') });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `hadith-${fmt.id}-${fmt.w}x${fmt.h}.${outExt}`;
+                document.body.appendChild(a);
+                a.click();
+                setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 1000);
+
+                recordingStatus.classList.add('hidden');
+                recordBtn.disabled = false;
+                recordBtnText.textContent = 'Record & Download Video';
+                isRecording = false;
+                formatList.classList.remove('opacity-50', 'pointer-events-none');
+                setStatus(`Saved ${outExt.toUpperCase()} (${fmt.w}×${fmt.h}) with voice.` + (pick.fellBack ? ' Your browser cannot save MP4, so WebM was used.' : ''), 'ok');
+            };
+
+            isRecording = true;
+            formatList.classList.add('opacity-50', 'pointer-events-none');
+            recordBtn.disabled = true;
+            recordBtnText.textContent = 'Recording in Progress...';
+            recordingStatus.classList.remove('hidden');
+            recTimer.textContent = '00:00';
+
+            // Stop 0.7s after the animation (and therefore the narration) has ended
+            onPlaybackEnd = () => {
+                setTimeout(() => { if (recorder.state === 'recording') recorder.stop(); }, 700);
+            };
+
+            recorder.start(250);
+            beginPlayback();
+
+            const t0 = performance.now();
+            timerInterval = setInterval(() => {
+                const s = Math.floor((performance.now() - t0) / 1000);
+                recTimer.textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+            }, 500);
+        };
+
+        // ---------- Right-side tabs ----------
+        function showTab(t) {
+            document.querySelectorAll('.tab-btn').forEach(b => {
+                const on = b.dataset.t === t;
+                b.setAttribute('aria-selected', on);
+                b.classList.toggle('bg-amber-500', on); b.classList.toggle('text-slate-950', on);
+                b.classList.toggle('text-slate-400', !on); b.classList.toggle('hover:bg-slate-800', !on);
+            });
+            ['h', 'v', 'a', 'b'].forEach(k => { $('pane-' + k).hidden = k !== t; });
+            try { localStorage.setItem('noor_tab', t); } catch (e) {}
+        }
+        document.querySelectorAll('.tab-btn').forEach(b => b.onclick = () => showTab(b.dataset.t));
+        let startTab = 'h'; try { startTab = localStorage.getItem('noor_tab') || 'h'; } catch (e) {}
+        showTab(['h', 'v', 'a', 'b'].includes(startTab) ? startTab : 'h');
+        </script>
+<a id="kyu-home" href="../index.html" aria-label="Know Your Ummah home" style="display:none"><img src="../assets/logo.png" alt="" width="36" height="36"></a>
+<style>
+html{-webkit-text-size-adjust:100%}
+button,select,summary,label{touch-action:manipulation}
+@media (max-width:820px){input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),select,textarea{font-size:16px!important}}
+@media (display-mode: standalone){#kyu-home{display:block!important;position:fixed;left:max(10px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));z-index:2147483000;width:38px;height:38px;border-radius:50%;overflow:hidden;border:1.5px solid #e6bf5a;box-shadow:0 2px 10px #0009;opacity:.85}#kyu-home img{display:block;width:100%;height:100%}}
+</style>
+</body>
+</html>
