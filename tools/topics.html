@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Topic planner · Know Your Ummah</title>
+<meta name="theme-color" content="#0b1220">
+<link rel="icon" href="../favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0b1220;--panel:#131d30;--panel-hi:#1a2740;--line:#26364f;--text:#eaf0f7;--muted:#97a6bb;--gold:#e6bf5a;--green:#3fb58a;color-scheme:dark}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--ink);color:var(--text);font:15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+button,input{font-family:inherit;touch-action:manipulation}
+.top{position:sticky;top:0;z-index:5;background:#0b1220ee;backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:8px 12px}
+.bar{max-width:720px;margin:0 auto;display:flex;align-items:center;gap:10px}
+.back{flex:none;display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;color:var(--gold);text-decoration:none;font-weight:600;border-radius:10px}
+.bar h1{margin:0;font-size:17px;font-weight:600;line-height:1.2}
+.bar small{display:block;color:var(--muted);font-size:12.5px;font-weight:400}
+main{max-width:720px;margin:0 auto;padding:12px 12px 40px}
+.prog{height:6px;background:var(--panel-hi);border-radius:99px;overflow:hidden;margin:2px 0 12px}
+.prog i{display:block;height:100%;width:0;background:var(--green);transition:width .3s}
+.next{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:12px;padding:12px}
+.next .k{color:var(--muted);font-size:12.5px}
+.next .n{font-size:17px;font-weight:600;line-height:1.3;margin:2px 0 10px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.b{flex:1 1 140px;min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--panel-hi);color:var(--text);font-weight:600;font-size:14px;cursor:pointer;text-decoration:none;display:flex;align-items:center;justify-content:center;padding:0 12px;text-align:center}
+.b.pri{background:var(--gold);border-color:var(--gold);color:#1a1405}
+.b:active{filter:brightness(.92)}
+.b:focus-visible,.chip:focus-visible,.row:focus-visible,.q:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.tools{display:flex;gap:8px;margin:14px 0 10px;flex-wrap:wrap}
+.q{flex:1 1 100%;min-height:46px;border-radius:10px;border:1px solid var(--line);background:#0e1626;color:var(--text);font-size:16px;padding:0 12px}
+.chip{flex:1;min-height:42px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--muted);font-weight:600;font-size:14px;cursor:pointer}
+.chip.on{background:#1b2c4a;border-color:var(--gold);color:var(--text)}
+.item{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-bottom:8px;overflow:hidden}
+.row{display:flex;align-items:center;gap:10px;width:100%;min-height:58px;padding:10px 12px;background:none;border:0;color:inherit;text-align:left;cursor:pointer}
+.row .t{flex:1;min-width:0}
+.row .id{display:block;color:var(--muted);font-size:12px}
+.row .nm{display:block;font-size:15px;font-weight:500;line-height:1.3}
+.pill{flex:none;font-size:12px;font-weight:600;padding:4px 9px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+.pill.done{color:#bff0dc;border-color:#2c6e57;background:#123a2e}
+.more{display:none;padding:0 12px 12px;border-top:1px solid var(--line)}
+.item.open .more{display:block}
+.more .btns{margin-top:12px}
+.item.open{border-color:#35507a}
+.empty{padding:22px 10px;text-align:center;color:var(--muted)}
+.foot{margin-top:18px;color:var(--muted);font-size:13px;display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}
+.foot a,.foot button{color:var(--gold);background:none;border:0;font-size:13px;padding:10px 0;cursor:pointer;text-decoration:underline}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:#0b1220;border:1px solid var(--gold);color:var(--text);padding:10px 16px;border-radius:999px;font-weight:600;font-size:14px;opacity:0;pointer-events:none;transition:.2s;z-index:9;max-width:90vw}
+.toast.on{opacity:1;transform:translateX(-50%)}
+</style>
+</head>
+<body>
+<header class="top"><div class="bar">
+  <a class="back" href="../index.html" aria-label="Back to home"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4l-7 7 7 7"/></svg></a>
+  <h1>Topic planner<small id="count">100 topics</small></h1>
+</div></header>
+
+<main>
+  <div class="prog" aria-hidden="true"><i id="bar"></i></div>
+
+  <section class="next" id="next" aria-live="polite"></section>
+
+  <div class="tools">
+    <input class="q" id="q" type="search" placeholder="Search topics" aria-label="Search topics" autocomplete="off">
+    <button class="chip on" data-f="all" type="button">All</button>
+    <button class="chip" data-f="Upcoming" type="button">Upcoming</button>
+    <button class="chip" data-f="Done" type="button">Done</button>
+  </div>
+
+  <div id="list"></div>
+
+  <div class="foot">
+    <a href="../assets/Know_Your_Ummah_100_Topics_and_Prompts.xlsx" download>Download spreadsheet</a>
+    <button type="button" id="reset">Reset progress</button>
+    <span>Progress is saved on this device.</span>
+  </div>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+var TOPICS = [["TOPIC-001","Birth of Prophet Muhammad (PBUH) & Year of the Elephant","Done"],["TOPIC-002","Childhood of the Prophet (PBUH) & Halimah al-Sa'diyah","Done"],["TOPIC-003","The Prophet's Youth, Trade, and Title 'Al-Amin'","Done"],["TOPIC-004","Marriage to Khadijah bint Khuwaylid","Done"],["TOPIC-005","First Revelation at Cave Hira & Angel Jibril","Upcoming"],["TOPIC-006","Early Secret Dawah & Early Muslims","Upcoming"],["TOPIC-007","Public Proclamation of Islam at Mount Safa","Upcoming"],["TOPIC-008","Persecution of Early Muslims by Quraysh","Upcoming"],["TOPIC-009","First Migration to Abyssinia (Ethiopia) & King Negus","Upcoming"],["TOPIC-010","Year of Sorrow (Am al-Huzn) & Isra wal Mi'raj","Upcoming"],["TOPIC-011","The Migration (Hijrah) to Madina & Cave Thawr","Upcoming"],["TOPIC-012","Building of Masjid an-Nabawi & Constitution of Madina","Upcoming"],["TOPIC-013","The Battle of Badr - First Major Victory","Upcoming"],["TOPIC-014","The Battle of Uhud & Lessons of Obedience","Upcoming"],["TOPIC-015","The Battle of the Trench (Khandaq) & Salman al-Farsi","Upcoming"],["TOPIC-016","The Treaty of Hudaybiyyah","Upcoming"],["TOPIC-017","Pledge of Ridhwan & Letters to Foreign Rulers","Upcoming"],["TOPIC-018","The Conquest of Mecca (Fath Makkah)","Upcoming"],["TOPIC-019","The Battle of Hunayn & Tabuk Expedition","Upcoming"],["TOPIC-020","The Farewell Pilgrimage & Last Sermon","Upcoming"],["TOPIC-021","Caliphate of Abu Bakr As-Siddiq & Riddah Wars","Upcoming"],["TOPIC-022","Compilation of the Quran under Abu Bakr","Upcoming"],["TOPIC-023","Caliphate of Omar ibn al-Khattab & Expansion","Upcoming"],["TOPIC-024","Establishment of Hijri Calendar & State Administration","Upcoming"],["TOPIC-025","Conquest of Jerusalem under Caliph Omar","Upcoming"],["TOPIC-026","Caliphate of Uthman ibn Affan & Standardization of Quran","Upcoming"],["TOPIC-027","Expansion of Islamic Navy under Uthman","Upcoming"],["TOPIC-028","Caliphate of Ali ibn Abi Talib & Wisdom","Upcoming"],["TOPIC-029","Capital Shift to Kufa & Leadership of Ali","Upcoming"],["TOPIC-030","The Virtues & Achievements of Hassan ibn Ali","Upcoming"],["TOPIC-031","Khalid ibn al-Walid - The Sword of Allah","Upcoming"],["TOPIC-032","Bilal ibn Rabah - The First Mu'adhdhin","Upcoming"],["TOPIC-033","Abu Ubaidah ibn al-Jarrah - Trustee of the Ummah","Upcoming"],["TOPIC-034","Amr ibn al-As - Governor of Egypt","Upcoming"],["TOPIC-035","Sa'd ibn Abi Waqqas - Conquest of Persia","Upcoming"],["TOPIC-036","Zayd ibn Thabit - Chief Scribe of Quran","Upcoming"],["TOPIC-037","Abdullah ibn Umar - Scholar of Hadith","Upcoming"],["TOPIC-038","Abdullah ibn Abbas - Commentator of Quran","Upcoming"],["TOPIC-039","Abu Hurairah - Preserver of Prophetic Traditions","Upcoming"],["TOPIC-040","Mus'ab ibn 'Umair - First Ambassador of Islam","Upcoming"],["TOPIC-041","Khadijah bint Khuwaylid - Mother of the Believers","Upcoming"],["TOPIC-042","Aisha bint Abi Bakr - Scholar & Educator","Upcoming"],["TOPIC-043","Fatima al-Zahra - Daughter of the Prophet (PBUH)","Upcoming"],["TOPIC-044","Sumayyah bint Khabbat - First Martyr in Islam","Upcoming"],["TOPIC-045","Nusaybah bint Ka'b (Umm 'Ammarah) - Defender at Uhud","Upcoming"],["TOPIC-046","Hafsa bint Omar - Custodian of the Quranic Manuscript","Upcoming"],["TOPIC-047","Asma bint Abi Bakr - Heroine of the Hijrah","Upcoming"],["TOPIC-048","Mariam al-Asturlabi - Pioneer of Astronomy","Upcoming"],["TOPIC-049","Fatima al-Fihri - Founder of the World's First University","Upcoming"],["TOPIC-050","Shajar al-Durr - Queen of Egypt","Upcoming"],["TOPIC-051","The House of Wisdom (Bayt al-Hikmah) in Baghdad","Upcoming"],["TOPIC-052","Al-Khwarizmi - Father of Algebra","Upcoming"],["TOPIC-053","Ibn Sina (Avicenna) - Father of Early Modern Medicine","Upcoming"],["TOPIC-054","Al-Razi (Rhazes) - Pioneer of Pediatrics & Chemistry","Upcoming"],["TOPIC-055","Ibn al-Haytham (Alhazen) - Father of Modern Optics","Upcoming"],["TOPIC-056","Jabir ibn Hayyan (Geber) - Father of Chemistry","Upcoming"],["TOPIC-057","Al-Biruni - Master of Indology & Geodesy","Upcoming"],["TOPIC-058","Al-Idrisi - Master Cartographer of the Medieval World","Upcoming"],["TOPIC-059","Ibn Battuta - Greatest Traveler of the Medieval World","Upcoming"],["TOPIC-060","Development of Bimaristans (Islamic Hospitals)","Upcoming"],["TOPIC-061","Tariq ibn Ziyad & Conquest of Spain","Upcoming"],["TOPIC-062","Establishment of the Umayyad Emirate of Cordoba","Upcoming"],["TOPIC-063","Golden Age of Cordoba & Its Great Library","Upcoming"],["TOPIC-064","Abbas ibn Firnas - Pioneer of Human Flight","Upcoming"],["TOPIC-065","Ibn Rushd (Averroes) - Master of Philosophy","Upcoming"],["TOPIC-066","The Great Mosque of Cordoba Architecture","Upcoming"],["TOPIC-067","The Alhambra Palace of Granada","Upcoming"],["TOPIC-068","Kingdom of Granada & Last Muslim Rule in Spain","Upcoming"],["TOPIC-069","Fall of Granada (1492) & Legacy of Al-Andalus","Upcoming"],["TOPIC-070","Islamic Botanical Gardens of Al-Andalus","Upcoming"],["TOPIC-071","Osman I - Founder of the Ottoman Empire","Upcoming"],["TOPIC-072","Sultan Mehmed II - Conquest of Constantinople (1453)","Upcoming"],["TOPIC-073","Transformation of Hagia Sophia into a Mosque","Upcoming"],["TOPIC-074","Sultan Suleiman the Magnificent & Lawmaking","Upcoming"],["TOPIC-075","Mimar Sinan - Master Architect of the Ottoman Empire","Upcoming"],["TOPIC-076","Ottoman Navy & Admiral Barbarossa (Hayreddin Pasha)","Upcoming"],["TOPIC-077","Topkapi Palace & Imperial Administration","Upcoming"],["TOPIC-078","Ottoman Caliphate & Protection of the Holy Cities","Upcoming"],["TOPIC-079","The Siege of Vienna & European Encounters","Upcoming"],["TOPIC-080","The Hijaz Railway Project","Upcoming"],["TOPIC-081","Qutb al-Din Aibak & Establishment of Delhi Sultanate","Upcoming"],["TOPIC-082","Construction of Qutb Minar in Delhi","Upcoming"],["TOPIC-083","Mughal Emperor Babur & Battle of Panipat","Upcoming"],["TOPIC-084","Mughal Emperor Shah Jahan & Construction of Taj Mahal","Upcoming"],["TOPIC-085","Mughal Emperor Aurangzeb Alamgir & Fatawa 'Alamgiri","Upcoming"],["TOPIC-086","Mansa Musa of Mali - Wealthiest King in History","Upcoming"],["TOPIC-087","The Empire of Mali & Timbuktu Learning Centers","Upcoming"],["TOPIC-088","The Songhai Empire & King Askia Muhammad","Upcoming"],["TOPIC-089","Sultanate of Kilwa & Swahili Coast Trade","Upcoming"],["TOPIC-090","The Sokoto Caliphate of West Africa","Upcoming"],["TOPIC-091","History & Expansions of Al-Masjid al-Haram","Upcoming"],["TOPIC-092","History & Architecture of Al-Masjid an-Nabawi","Upcoming"],["TOPIC-093","History of Al-Aqsa Mosque & Dome of the Rock","Upcoming"],["TOPIC-094","The Great Mosque of Djenné (Mali Architecture)","Upcoming"],["TOPIC-095","Islamic Calligraphy Styles (Naskh, Thuluth, Kufic)","Upcoming"],["TOPIC-096","Islamic Maritime Trade along the Indian Ocean","Upcoming"],["TOPIC-097","The Maritime Silk Road & Islam in China","Upcoming"],["TOPIC-098","The Zheng He Expeditions (Muslim Chinese Admiral)","Upcoming"],["TOPIC-099","Spread of Islam in South East Asia (Malacca Sultanate)","Upcoming"],["TOPIC-100","Preservation of Ancient Greek Knowledge by Muslim Scholars","Upcoming"]]; // [id, name, status from your spreadsheet]
+var PAGE = "Know Your Ummah";
+
+function promptTable(t){
+  return 'Act as an expert Islamic history content creator for Facebook Reels (Page Name: '+PAGE+'). I have attached my demo Excel format which uses these exact columns: Question | Option A | Option B | Option C | Option D | Correct | Fun Fact. Please generate 5 easy, interesting, and engaging quiz questions on the topic: "'+t+'". Format your response strictly as a clean markdown table matching that exact column structure so I can copy and paste it directly into my quiz template. Ensure 1) Questions are short and captivating for 30s Reels, 2) Options A, B, C, D are provided, 3) "Correct" contains the letter (A, B, C, or D), 4) "Fun Fact" contains an interesting trivia fact related to the question.\n';
+}
+function promptJson(t){
+  return 'Act as an expert Islamic history content creator for Facebook Reels (Page Name: '+PAGE+'). Generate 5 easy, interesting, and engaging quiz questions on the topic: "'+t+'".\n\nRules:\n- Questions are short and captivating for 30s Reels (under 20 words). Every option is under 8 words.\n- Exactly 4 options per question, with exactly one correct answer.\n- Spread the correct answers across A, B, C and D.\n- Do not start options with "A.", "B." and so on.\n- Use only facts you are certain about. No trick questions.\n- "funFact" is one interesting trivia fact related to the question.\n\nReply with JSON only, with no markdown and no commentary, in exactly this shape:\n{"title":"short quiz title","questions":[{"question":"...","options":["...","...","...","..."],"answer":"B","funFact":"..."}]}';
+}
+
+var KEY='kyu_topic_status', over={};
+try{ over=JSON.parse(localStorage.getItem(KEY)||'{}')||{}; }catch(e){ over={}; }
+function status(r){ return over[r[0]] || r[2]; }
+function save(){ try{ localStorage.setItem(KEY,JSON.stringify(over)); }catch(e){} }
+function setStatus(r,s){ if(s===r[2]) delete over[r[0]]; else over[r[0]]=s; save(); render(); }
+
+var filter='all', query='', openId=null;
+var $=function(id){return document.getElementById(id)};
+function toast(m){ var t=$('toast'); t.textContent=m; t.classList.add('on'); clearTimeout(toast.h); toast.h=setTimeout(function(){t.classList.remove('on')},1700); }
+function copy(text,msg){
+  function ok(){ toast(msg); }
+  function old(){ var a=document.createElement('textarea'); a.value=text; a.setAttribute('readonly',''); a.style.cssText='position:fixed;opacity:0;font-size:16px'; document.body.appendChild(a); a.select(); a.setSelectionRange(0,text.length); var good=false; try{good=document.execCommand('copy')}catch(e){} document.body.removeChild(a); good?ok():toast('Could not copy on this browser'); }
+  if(navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(ok,old); else old();
+}
+function actions(r){
+  var done=status(r)==='Done';
+  var d=document.createElement('div'); d.className='btns';
+  d.innerHTML='<button class="b pri" data-a="json" type="button">Copy prompt for MCQ maker</button>'+
+    '<button class="b" data-a="table" type="button">Copy original prompt</button>'+
+    '<a class="b" href="mcq-video-maker.html">Open MCQ maker</a>'+
+    '<button class="b" data-a="toggle" type="button">'+(done?'Mark as upcoming':'Mark as done')+'</button>';
+  d.addEventListener('click',function(e){
+    var b=e.target.closest('[data-a]'); if(!b) return; var a=b.getAttribute('data-a');
+    if(a==='json') copy(promptJson(r[1]),'Copied. Paste it into Gemini or Claude.');
+    else if(a==='table') copy(promptTable(r[1]),'Copied the original prompt.');
+    else setStatus(r, done?'Upcoming':'Done');
+  });
+  return d;
+}
+function render(){
+  var done=TOPICS.filter(function(r){return status(r)==='Done'}).length;
+  $('count').textContent=done+' of '+TOPICS.length+' done';
+  $('bar').style.width=(done/TOPICS.length*100)+'%';
+  var nx=TOPICS.filter(function(r){return status(r)!=='Done'})[0], box=$('next');
+  box.innerHTML='';
+  if(nx){
+    box.innerHTML='<div class="k">Next topic · '+nx[0]+'</div><div class="n"></div>';
+    box.querySelector('.n').textContent=nx[1];
+    box.appendChild(actions(nx));
+  } else box.innerHTML='<div class="n">All topics are done.</div>';
+  var list=$('list'); list.innerHTML='';
+  var q=query.trim().toLowerCase(), shown=0;
+  TOPICS.forEach(function(r){
+    var st=status(r);
+    if(filter!=='all' && st!==filter) return;
+    if(q && (r[1]+' '+r[0]).toLowerCase().indexOf(q)<0) return;
+    shown++;
+    var it=document.createElement('div'); it.className='item'+(openId===r[0]?' open':'');
+    var row=document.createElement('button'); row.type='button'; row.className='row'; row.setAttribute('aria-expanded',openId===r[0]);
+    row.innerHTML='<span class="t"><span class="id"></span><span class="nm"></span></span><span class="pill'+(st==='Done'?' done':'')+'">'+st+'</span>';
+    row.querySelector('.id').textContent=r[0]; row.querySelector('.nm').textContent=r[1];
+    row.addEventListener('click',function(){ openId=(openId===r[0])?null:r[0]; render(); });
+    it.appendChild(row);
+    if(openId===r[0]){ var m=document.createElement('div'); m.className='more'; m.appendChild(actions(r)); it.appendChild(m); }
+    list.appendChild(it);
+  });
+  if(!shown) list.innerHTML='<div class="empty">No topics match.</div>';
+}
+document.querySelectorAll('.chip').forEach(function(c){ c.addEventListener('click',function(){ filter=c.getAttribute('data-f'); document.querySelectorAll('.chip').forEach(function(x){x.classList.toggle('on',x===c)}); render(); }); });
+$('q').addEventListener('input',function(e){ query=e.target.value; render(); });
+$('reset').addEventListener('click',function(){ if(confirm('Reset all progress back to your spreadsheet?')){ over={}; save(); render(); toast('Progress reset'); } });
+render();
+</script>
+</body>
+</html>
